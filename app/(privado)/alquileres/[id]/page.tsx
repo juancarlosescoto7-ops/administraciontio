@@ -5,6 +5,9 @@ import { puede } from "@/lib/auth/roles";
 import { requerirUsuario } from "@/lib/auth/sesion";
 import { esUuid } from "@/lib/catalogos/presentacion";
 import { cancelarAlquiler, devolverAlquiler, entregarAlquiler, modificarAlquiler } from "@/lib/alquileres/acciones";
+import { camposRevisionFallas } from "@/lib/flota/prevenciones";
+import { fallasPendientes } from "@/lib/flota/revision";
+import { AvisoFallas } from "@/components/flota/fallas-vehiculo";
 import {
   accionesAlquiler,
   camposCancelarAlquiler,
@@ -16,10 +19,14 @@ import {
   ETIQUETAS_ESTADO_ALQUILER,
 } from "@/lib/alquileres/definiciones";
 import { formatearKm } from "@/lib/flota/definiciones";
+import { rutaNuevoCobro } from "@/lib/finanzas/enlaces";
+import { AvanceServicio } from "@/components/avance-servicio";
 import { formatearFechaHora, formatearMoneda } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/tipos-bd";
 import { ResultadoServicio } from "@/components/bonos/resultado-servicio";
+import { DescuentoPactado, DescuentosCargo, MENSAJES_DESCUENTO } from "@/components/descuentos/descuentos";
+import { precioNeto, textoDescuento } from "@/lib/descuentos/definiciones";
 import { Cargando, Encabezado } from "@/components/encabezado";
 import { InsigniaFinanciera } from "@/components/ambulancias/insignias";
 import type { ParametrosBusqueda } from "@/components/finanzas/filtros";
@@ -47,36 +54,28 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
   const { data: a } = await supabase.from("saldos_alquileres").select("*").eq("id", id).maybeSingle();
   if (!a || !a.estado || !a.cliente_id || !a.entrega_prevista || !a.devolucion_prevista) notFound();
 
-  const [{ data: adicionales }, { data: saldo }, { data: avisos }, { data: historial }, { data: tarifa }, { data: vehiculos }, { data: km }, { data: kmEsperado }] =
+  const [{ data: adicionales }, { data: saldo }, { data: avisos }, { data: historial }, { data: tarifa }, { data: km }, { data: kmEsperado }, fallas] =
     await Promise.all([
     supabase.from("cargos_adicionales_alquiler").select("id, concepto, monto, created_at").eq("alquiler_id", id).order("created_at"),
     supabase.from("saldos_clientes").select("saldo_a_favor").eq("cliente_id", a.cliente_id).maybeSingle(),
     supabase.rpc("avisos_operacion", { p_origen_tipo: "alquiler", p_origen_id: id }),
     supabase.rpc("historial_operacion", { p_entidad: "alquileres", p_registro_id: id }),
     a.tarifa_id ? supabase.from("tarifas").select("nombre").eq("id", a.tarifa_id).maybeSingle() : Promise.resolve({ data: null }),
-    a.estado === "reservado"
-      ? supabase.rpc("disponibilidad_recursos", {
-          p_actividad: "alquileres",
-          p_inicio: a.entrega_prevista,
-          p_fin: a.devolucion_prevista,
-          p_origen_tipo: "alquiler",
-          p_origen_id: id,
-        })
-      : Promise.resolve({ data: null }),
-    supabase.from("alquileres").select("motivo_descuadre_km").eq("id", id).maybeSingle(),
+    supabase.from("alquileres").select("motivo_descuadre_km, descuento_tipo, descuento_valor, descuento_motivo").eq("id", id).maybeSingle(),
     // Lectura esperada al entregar: la última llegada registrada del vehículo.
     a.estado === "reservado" && a.vehiculo_id
       ? supabase.rpc("kilometraje_vehiculo", { p_vehiculo_id: a.vehiculo_id })
       : Promise.resolve({ data: null }),
+    // Fallas reportadas del vehículo: se revisan antes de entregarlo.
+    fallasPendientes(supabase, a.estado === "reservado" ? a.vehiculo_id : null),
   ]);
 
   const acciones = accionesAlquiler(a.estado, usuario);
+  // Precio que se cobrará: el pactado menos el descuento pactado, si hay.
+  const neto = precioNeto(a.precio_pactado, km?.descuento_tipo, km?.descuento_valor);
+  const conDescuento = Boolean(km?.descuento_tipo);
   const aFavor = Number(saldo?.saldo_a_favor ?? 0);
   const combustible = diferenciaCombustible(a.combustible_salida, a.combustible_regreso);
-  const opcionesVehiculo = (vehiculos ?? []).map((v) => ({
-    valor: v.recurso_id,
-    etiqueta: v.disponible ? v.nombre : `${v.nombre} (ocupado: ${v.detalle})`,
-  }));
 
   return (
     <>
@@ -105,9 +104,48 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           devuelto: "Devolución registrada.",
           aplicado: "Saldo a favor aplicado.",
           cancelado: "Reserva cancelada.",
+          ...MENSAJES_DESCUENTO,
         }}
       />
       <ListaAvisos avisos={avisos} />
+      <AvisoFallas fallas={fallas} vehiculo={a.vehiculo_nombre} conConductor={false} />
+
+      <AvanceServicio
+        pasos={(["reservado", "entregado", "devuelto"] as const).map((clave) => ({ clave, etiqueta: ETIQUETAS_ESTADO_ALQUILER[clave] }))}
+        estado={a.estado}
+        cancelado={a.estado === "cancelado"}
+        siguiente={acciones.entregar ? "entregar el vehículo" : acciones.devolver ? "recibir la devolución" : null}
+        descripcion={
+          acciones.entregar ? (
+            <>El vehículo queda ocupado hasta su devolución real. Puede entregarse con saldo pendiente.
+              {kmEsperado != null && ` Última llegada registrada: ${formatearKm(kmEsperado)}.`}</>
+          ) : acciones.devolver ? (
+            <>Salida: {a.km_salida?.toLocaleString("es-HN")} km, combustible {a.combustible_salida ? ETIQUETAS_COMBUSTIBLE[a.combustible_salida] : "—"}. Genera
+              un único cargo por {formatearMoneda(a.precio_pactado)} más los cargos adicionales que registre expresamente. No se calculan multas ni daños.
+              {conDescuento && ` Se aplicará el descuento pactado de ${textoDescuento(km?.descuento_tipo, km?.descuento_valor)} sobre el precio pactado.`}
+              {aFavor > 0 && ` El cliente tiene ${formatearMoneda(aFavor)} a favor.`}</>
+          ) : null
+        }
+        terminado="Alquiler devuelto: no hay pasos pendientes."
+      >
+        {acciones.entregar ? (
+          <FormularioOperacion
+            campos={[...camposEntrega(kmEsperado ?? null), ...camposRevisionFallas(fallas.length, false)]}
+            accion={entregarAlquiler.bind(null, id, fallas.map((f) => f.id))}
+            textoEnviar="Registrar entrega"
+            prefijo="entrega-"
+            tono="exito"
+          />
+        ) : acciones.devolver ? (
+          <FormularioOperacion
+              campos={camposDevolucion(aFavor > 0, puede("corregirKilometraje", usuario))}
+              accion={devolverAlquiler.bind(null, id, aFavor > 0)}
+              textoEnviar="Registrar devolución"
+              tono="exito"
+              prefijo="devolucion-"
+            />
+        ) : null}
+      </AvanceServicio>
 
       <Seccion titulo="Datos del alquiler">
         <Datos
@@ -134,7 +172,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           <Desplegable titulo="Modificar la reserva">
             <p className="mb-4 text-sm texto-tenue">Se vuelve a comprobar en la base que el vehículo esté libre en las nuevas fechas.</p>
             <FormularioOperacion
-              campos={camposModificar(opcionesVehiculo)}
+              campos={camposModificar(id)}
               accion={modificarAlquiler.bind(null, id, a.tarifa_id)}
               textoEnviar="Guardar cambios"
               registro={{
@@ -164,15 +202,6 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           />
         ) : (
           <p className="tarjeta p-4 texto-tenue">Todavía no se ha entregado.</p>
-        )}
-        {acciones.entregar && (
-          <div className="tarjeta mt-4 p-4 sm:p-6">
-            <p className="mb-4 text-sm">
-              El vehículo queda ocupado hasta su devolución real. Puede entregarse con saldo pendiente.
-              {kmEsperado != null && ` Última llegada registrada: ${formatearKm(kmEsperado)}.`}
-            </p>
-            <FormularioOperacion campos={camposEntrega(kmEsperado ?? null)} accion={entregarAlquiler.bind(null, id)} textoEnviar="Registrar entrega" prefijo="entrega-" tono="exito" />
-          </div>
         )}
       </Seccion>
 
@@ -206,22 +235,6 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         ) : (
           <p className="tarjeta p-4 texto-tenue">Todavía no se ha devuelto.</p>
         )}
-        {acciones.devolver && (
-          <div className="tarjeta mt-4 p-4 sm:p-6">
-            <p className="mb-4 text-sm">
-              Salida: {a.km_salida?.toLocaleString("es-HN")} km, combustible {a.combustible_salida ? ETIQUETAS_COMBUSTIBLE[a.combustible_salida] : "—"}. Genera
-              un único cargo por {formatearMoneda(a.precio_pactado)} más los cargos adicionales que registre expresamente. No se calculan multas ni daños.
-              {aFavor > 0 && ` El cliente tiene ${formatearMoneda(aFavor)} a favor.`}
-            </p>
-            <FormularioOperacion
-              campos={camposDevolucion(aFavor > 0, puede("corregirKilometraje", usuario))}
-              accion={devolverAlquiler.bind(null, id, aFavor > 0)}
-              textoEnviar="Registrar devolución"
-              tono="exito"
-              prefijo="devolucion-"
-            />
-          </div>
-        )}
       </Seccion>
 
       <Seccion titulo="Cobros">
@@ -241,7 +254,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
             </Link>
           )}
           {puede("registrarCobro", usuario) && a.estado !== "cancelado" && (
-            <Link href={`/finanzas/cobros/nuevo?cliente=${a.cliente_id}`} className="boton boton-secundario">
+            <Link href={rutaNuevoCobro(a.cliente_id, { volver: `/alquileres/${id}`, monto: Number(a.pendiente ?? 0) > 0 ? a.pendiente : null })} className="boton boton-secundario">
               {a.cargo_id ? "Registrar cobro" : "Registrar anticipo"}
             </Link>
           )}
@@ -263,11 +276,35 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         )}
       </Seccion>
 
+      {a.cargo_id ? (
+        <DescuentosCargo
+          cargoId={a.cargo_id}
+          montoCargo={a.importe_total}
+          pendiente={a.pendiente}
+          vigente={a.cargo_estado === "vigente"}
+          usuario={usuario}
+          volver={`/alquileres/${id}`}
+          abierta={parametros.descuento === "1" || parametros.descuento_reversado === "1"}
+        />
+      ) : (
+        a.estado !== "cancelado" &&
+        km && (
+          <DescuentoPactado
+            servicio="alquiler"
+            id={id}
+            actual={km}
+            precio={a.precio_pactado}
+            usuario={usuario}
+            volver={`/alquileres/${id}`}
+          />
+        )
+      )}
+
       <ResultadoServicio
         tipo="alquiler"
         id={id}
         rol={usuario}
-        estimado={a.estado === "cancelado" ? null : { monto: a.precio_pactado, nota: "Precio pactado: se convierte en cargo al devolver el vehículo." }}
+        estimado={a.estado === "cancelado" ? null : { monto: neto, nota: `Precio pactado${conDescuento ? " menos el descuento pactado" : ""}: se convierte en cargo al devolver el vehículo.` }}
         abierta={parametros.gastos === "1"}
         recomendacion={parametros.devuelto === "1" ? { titulo: "Vehículo devuelto: resultado del alquiler", parametro: "devuelto" } : null}
       />
@@ -291,6 +328,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
 const ACCIONES: Record<string, string> = {
   registrar_alquiler: "Reserva registrada",
   modificar_alquiler: "Reserva modificada",
+  revisar_prevenciones: "Fallas reportadas revisadas",
   entregar_alquiler: "Entregado",
   devolver_alquiler: "Devuelto",
   cancelar_alquiler: "Cancelado",

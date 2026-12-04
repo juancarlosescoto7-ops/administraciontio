@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatearFechaLarga } from "./formato";
-import { etiquetaMomento, inicioUltimosDias, ordenarProximos, recorrido, serieUltimosDias, type ServicioProximo } from "./panel";
+import { etiquetaMomento, inicioUltimosDias, ordenarProximos, recorrido, serieUltimosDias, type ServicioProximo, diasDesde, tramoMesAnterior, variacion } from "./panel";
 
 const servicio = (id: string, momento: string): ServicioProximo => ({
   tipo: "traslado", id, momento, cliente: null, detalle: null, codigo: null, estado: null, href: `/ambulancias/${id}`,
@@ -54,5 +54,25 @@ describe("panel", () => {
 
   it("muestra la fecha larga del día en Tegucigalpa", () => {
     expect(formatearFechaLarga(new Date("2026-10-27T04:00:00Z"))).toBe("Lunes 26 de octubre de 2026");
+  });
+});
+
+describe("Vista del dueño", () => {
+  it("compara con el mismo tramo del mes anterior", () => {
+    expect(tramoMesAnterior("2026-11-09")).toEqual({ desde: "2026-10-01", hasta: "2026-10-09" });
+    expect(tramoMesAnterior("2026-03-31")).toEqual({ desde: "2026-02-01", hasta: "2026-02-28" });
+    expect(tramoMesAnterior("2028-03-30")).toEqual({ desde: "2028-02-01", hasta: "2028-02-29" });
+    expect(tramoMesAnterior("2027-01-15")).toEqual({ desde: "2026-12-01", hasta: "2026-12-15" });
+  });
+  it("calcula la variación sin dividir entre cero", () => {
+    expect(variacion(1200, 1000)).toBe("+20 %");
+    expect(variacion(500, 1000)).toBe("−50 %");
+    expect(variacion(1000, 1000)).toBe("0 %");
+    expect(variacion(1000, 0)).toBeNull();
+    expect(variacion(-500, -1000)).toBe("+50 %");
+  });
+  it("cuenta los días de antigüedad", () => {
+    expect(diasDesde("2026-11-01", "2026-11-09")).toBe(8);
+    expect(diasDesde("2026-11-10", "2026-11-09")).toBe(0);
   });
 });

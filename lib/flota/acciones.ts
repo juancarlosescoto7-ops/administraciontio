@@ -6,6 +6,7 @@ import { opcional } from "@/lib/finanzas/montos";
 import { aFechaHoraLocal } from "@/lib/formato";
 import { clave, fallo, procesar, SIN_CLAVE, texto, traducir } from "@/lib/operaciones";
 import { camposMantenimiento } from "./definiciones";
+import { camposCerrarPrevencion, camposPrevencion, camposPrevencionConVehiculo } from "./prevenciones";
 
 export async function registrarMantenimiento(
   vehiculoId: string,
@@ -32,5 +33,40 @@ export async function registrarMantenimiento(
     });
     if (error) return traducir(error);
     return { destino: `/flota/${vehiculoId}?mantenimiento=1` };
+  });
+}
+
+/** Registra una falla vista o escuchada. Sin vehiculoId, se elige en el formulario. */
+export async function registrarPrevencion(
+  vehiculoId: string | null,
+  anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
+  const campos = vehiculoId ? camposPrevencion() : camposPrevencionConVehiculo([]);
+  return procesar(anterior, formData, campos, "gestionarPrevenciones", async (datos, supabase) => {
+    const idempotencia = clave(formData);
+    if (!idempotencia) return SIN_CLAVE;
+    const vehiculo = vehiculoId ?? texto(datos.vehiculo_id);
+    if (!esUuid(vehiculo)) return fallo("Operación no válida.");
+    const { data, error } = await supabase.rpc("registrar_prevencion", {
+      p_idempotencia: idempotencia,
+      p_vehiculo_id: vehiculo,
+      p_descripcion: String(datos.descripcion),
+    });
+    if (error) return traducir(error);
+    return { destino: vehiculoId ? `/flota/${vehiculoId}?prevencion=1` : `/prevenciones/${data}?registrada=1` };
+  });
+}
+
+export async function cerrarPrevencion(id: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  return procesar(anterior, formData, camposCerrarPrevencion(), "gestionarPrevenciones", async (datos, supabase) => {
+    if (!esUuid(id)) return fallo("Operación no válida.");
+    const { error } = await supabase.rpc("cerrar_prevencion", {
+      p_prevencion_id: id,
+      p_estado: String(datos.estado),
+      p_nota: String(datos.nota),
+    });
+    if (error) return traducir(error);
+    return { destino: `/prevenciones/${id}?cerrada=1` };
   });
 }

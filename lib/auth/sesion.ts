@@ -16,6 +16,8 @@ export type UsuarioActual = {
   esDesarrollador: boolean;
   /** Módulos y funciones apagados por el desarrollador (ver lib/auth/permisos.ts). */
   denegados: string[];
+  /** Sucursal fija del usuario; null si ve todas (y elige en la barra). */
+  sucursal: { id: string; nombre: string } | null;
 };
 
 type EstadoSesion =
@@ -39,7 +41,7 @@ export const obtenerSesion = cache(async (): Promise<EstadoSesion> => {
   const correo = typeof data.claims.email === "string" ? data.claims.email : null;
   const { data: perfil } = await supabase
     .from("perfiles")
-    .select("id, nombre, correo, rol, activo, es_desarrollador, permisos_denegados")
+    .select("id, nombre, correo, rol, activo, es_desarrollador, permisos_denegados, sucursal:sucursales(id, nombre)")
     .eq("id", sub)
     .maybeSingle();
 
@@ -55,6 +57,7 @@ export const obtenerSesion = cache(async (): Promise<EstadoSesion> => {
       rol: perfil.rol,
       esDesarrollador: perfil.es_desarrollador,
       denegados: perfil.es_desarrollador ? [] : (perfil.permisos_denegados ?? []),
+      sucursal: perfil.sucursal ? { id: perfil.sucursal.id, nombre: perfil.sucursal.nombre } : null,
     },
   };
 });

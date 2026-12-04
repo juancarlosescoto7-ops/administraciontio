@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { Suspense } from "react";
+import { estadoInicial } from "@/lib/catalogos/estado";
+import { valoresDesdeRegistro } from "@/lib/catalogos/validacion";
 import { puede } from "@/lib/auth/roles";
 import { requerirUsuario } from "@/lib/auth/sesion";
 import { registrarGastoRelacionado } from "@/lib/finanzas/acciones";
@@ -10,7 +13,7 @@ import { camposGasto } from "@/lib/finanzas/definiciones";
 import { hoyEnTegucigalpa } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { Cargando, Encabezado, SinPermiso } from "@/components/encabezado";
-import { FormularioOperacion } from "@/components/finanzas/operaciones";
+import { AsistenteGasto } from "@/components/finanzas/asistente-gasto";
 
 export default function PaginaNuevoGasto({ searchParams }: PageProps<"/finanzas/gastos/nuevo">) {
   return (
@@ -67,13 +70,16 @@ async function Contenido({ searchParams }: Pick<PageProps<"/finanzas/gastos/nuev
   return (
     <div className="tarjeta p-4 sm:p-6">
       {relacionado ? <p className="mb-4">Gasto relacionado con <Link className="text-enlace underline" href={`${relacionado.ruta}/${servicio}`}>{relacionado.etiqueta}</Link>. Actividad: {relacionado.actividad}.</p>
-        : <p className="mb-4 texto-tenue">Gasto general por actividad. Para vincularlo a una membresía, renta o viaje, abra ese servicio y elija «Registrar gasto relacionado».</p>}
-      <FormularioOperacion
+        : <p className="mb-4 texto-tenue">Gasto general. Para vincularlo a una membresía, alquiler o viaje, regístrelo desde la ficha de ese servicio.</p>}
+      <AsistenteGasto
         campos={campos}
-        registro={registro}
         accion={registrarGastoRelacionado.bind(null, tipo, servicio)}
-        textoEnviar="Registrar gasto"
-        rutaCancelar="/finanzas/gastos"
+        estadoInicial={estadoInicial(valoresDesdeRegistro({ campos }, registro))}
+        idempotencia={randomUUID()}
+        hoy={hoyEnTegucigalpa()}
+        tipoInicial={empleado ? "empleado" : conductor ? "conductor" : null}
+        categoriasPersonal={salarios}
+        rutaCancelar={relacionado ? `${relacionado.ruta}/${servicio}` : "/finanzas/gastos"}
       />
       <p className="mt-4 text-sm"><Link href="/empleados" className="text-enlace underline">Administrar empleados</Link>. El importe pagado ahora registra la salida de caja o banco; lo restante queda pendiente.</p>
     </div>

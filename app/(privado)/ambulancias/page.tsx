@@ -12,12 +12,20 @@ import {
   type EstadoTraslado,
 } from "@/lib/ambulancias/definiciones";
 import { LIMITE_LISTADO } from "@/lib/finanzas/consultas";
-import { formatearFechaHora, momentoDesdeLocal } from "@/lib/formato";
+import { formatearFechaHora, momentoDesdeLocal, hoyEnTegucigalpa } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { Cargando, Encabezado } from "@/components/encabezado";
 import { FormularioFiltros, leerFiltros, type ParametrosBusqueda } from "@/components/finanzas/filtros";
 import { Tabla } from "@/components/finanzas/tabla";
 import { InsigniaCobertura, InsigniaTraslado } from "@/components/ambulancias/insignias";
+import { AgendaRapida, EnlaceSiguientePaso } from "@/components/agenda-rapida";
+
+/** Lo que toca hacer con un traslado según su estado y recursos. */
+function siguientePaso(f: { estado: string | null; vehiculo_nombre: string | null; conductor_nombre: string | null }): string | null {
+  if (f.estado === "en_curso") return "Finalizar";
+  if (f.estado === "solicitado" || f.estado === "programado") return f.vehiculo_nombre && f.conductor_nombre ? "Iniciar" : "Asignar recursos";
+  return null;
+}
 
 export default function PaginaAmbulancias({ searchParams }: PageProps<"/ambulancias">) {
   return (
@@ -42,9 +50,14 @@ async function BotonNuevo() {
   const usuario = await requerirUsuario();
   if (!puede("gestionarTraslados", usuario)) return null;
   return (
-    <Link href="/ambulancias/nuevo" className="boton boton-primario">
-      Nueva solicitud
-    </Link>
+    <>
+      <Link href="/ambulancias/urgente" className="boton boton-peligro">
+        Traslado urgente
+      </Link>
+      <Link href="/ambulancias/nuevo" className="boton boton-primario">
+        Nueva solicitud
+      </Link>
+    </>
   );
 }
 
@@ -77,6 +90,7 @@ async function Listado({ searchParams }: { searchParams: ParametrosBusqueda }) {
   const filas = (data ?? []).slice(0, LIMITE_LISTADO).map((fila) => ({ ...fila, id: fila.id! }));
   return (
     <>
+      <AgendaRapida ruta="/ambulancias" hoy={hoyEnTegucigalpa()} actual={filtros} />
       <FormularioFiltros
         filtros={filtros}
         estados={ESTADOS_LISTADO}
@@ -99,6 +113,7 @@ async function Listado({ searchParams }: { searchParams: ParametrosBusqueda }) {
             { clave: "cobertura", etiqueta: "Cobertura", celda: (f) => <InsigniaCobertura condicion={f.condicion_cobertura} /> },
             { clave: "ambulancia", etiqueta: "Ambulancia", celda: (f) => f.vehiculo_nombre ?? "Sin asignar" },
             { clave: "conductor", etiqueta: "Conductor", celda: (f) => f.conductor_nombre ?? "Sin asignar" },
+            { clave: "siguiente", etiqueta: "Siguiente paso", celda: (f) => <EnlaceSiguientePaso href={`/ambulancias/${f.id}`} texto={siguientePaso(f)} /> },
           ]}
         />
       )}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rutaNuevoCobro } from "@/lib/finanzas/enlaces";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { puede } from "@/lib/auth/roles";
@@ -32,7 +33,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
     supabase.from("saldos_clientes").select("*").eq("cliente_id", id).maybeSingle(),
     supabase
       .from("saldos_cargos")
-      .select("id, concepto, fecha, vencimiento, monto, aplicado, pendiente, estado")
+      .select("id, concepto, fecha, vencimiento, monto, aplicado, descontado, pendiente, estado")
       .eq("cliente_id", id)
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
@@ -46,20 +47,21 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       .limit(LIMITE_LISTADO),
   ]);
   if (!cliente) notFound();
+  const conDescuentos = Number(saldo?.total_descontado ?? 0) > 0 || (cargos ?? []).some((c) => Number(c.descontado ?? 0) > 0);
 
   return (
     <>
       <Encabezado
         titulo={cliente.nombre}
         descripcion={`Estado de cuenta${cliente.identificacion ? ` · ${cliente.identificacion}` : ""}`}
-        volver={{ href: "/finanzas/pendientes", etiqueta: "Pendientes" }}
+        volver={{ href: "/finanzas/pendientes", etiqueta: "Estados de cuenta" }}
         acciones={
           <>
             {puede("registrarCargo", usuario) && cliente.activo && (
               <Link href={`/finanzas/cargos/nuevo?cliente=${id}`} className="boton boton-secundario">Registrar cargo</Link>
             )}
             {puede("registrarCobro", usuario) && (
-              <Link href={`/finanzas/cobros/nuevo?cliente=${id}`} className="boton boton-primario">Registrar cobro</Link>
+              <Link href={rutaNuevoCobro(id, { volver: `/finanzas/pendientes/${id}`, monto: Number(saldo?.pendiente ?? 0) > 0 ? saldo?.pendiente : null })} className="boton boton-primario">Registrar cobro</Link>
             )}
           </>
         }
@@ -69,6 +71,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         importes={[
           { etiqueta: "Total de cargos", valor: saldo?.total_cargos ?? 0 },
           { etiqueta: "Pagado", valor: saldo?.total_aplicado ?? 0 },
+          ...(conDescuentos ? [{ etiqueta: "Descuentos", valor: saldo?.total_descontado ?? 0 }] : []),
           { etiqueta: "Pendiente", valor: saldo?.pendiente ?? 0, destacado: true },
           { etiqueta: "Saldo a favor", valor: saldo?.saldo_a_favor ?? 0, ayuda: "Cobros aún no aplicados" },
         ]}
@@ -85,6 +88,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
             { clave: "fecha", etiqueta: "Fecha", celda: (c) => formatearFecha(c.fecha) },
             { clave: "vence", etiqueta: "Vence", celda: (c) => formatearFecha(c.vencimiento) },
             { clave: "monto", etiqueta: "Total", numerica: true, celda: (c) => formatearMoneda(c.monto) },
+            ...(conDescuentos
+              ? [{ clave: "descontado", etiqueta: "Descuento", numerica: true, celda: (c: { descontado: number | null }) => formatearMoneda(c.descontado) }]
+              : []),
             { clave: "pagado", etiqueta: "Pagado", numerica: true, celda: (c) => formatearMoneda(c.aplicado) },
             { clave: "pendiente", etiqueta: "Pendiente", numerica: true, celda: (c) => formatearMoneda(c.pendiente) },
             { clave: "estado", etiqueta: "Estado", celda: (c) => <InsigniaFinanciera estado={c.estado} /> },

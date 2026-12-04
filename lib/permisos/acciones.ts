@@ -43,3 +43,36 @@ export async function guardarPermisos(
   revalidatePath(RUTA_PERMISOS);
   redirect(`${RUTA_PERMISOS}/${id}?guardado=1`);
 }
+
+/**
+ * Cambia la sucursal de un usuario («» = ve todas) mediante
+ * public.asignar_sucursal_usuario: solo desarrollador activo, con bitácora.
+ */
+export async function asignarSucursal(
+  id: string,
+  anterior: EstadoPermisos,
+  formData: FormData,
+): Promise<EstadoPermisos> {
+  const error = (mensaje: string): EstadoPermisos => ({ revision: anterior.revision + 1, error: mensaje });
+
+  const usuario = await usuarioActivoOpcional();
+  if (!usuario?.esDesarrollador) return error("Solo el desarrollador puede cambiar la sucursal de los usuarios.");
+  if (!esUuid(id)) return error("Usuario no válido.");
+
+  const valor = String(formData.get("sucursal") ?? "");
+  if (valor !== "" && !esUuid(valor)) return error("Sucursal no válida.");
+
+  const supabase = await createClient();
+  const { error: fallo } = await supabase.rpc("asignar_sucursal_usuario", {
+    p_id: id,
+    p_sucursal_id: valor === "" ? (null as unknown as string) : valor,
+  });
+  if (fallo) {
+    if (fallo.code === "42501" || fallo.code === "P0002" || fallo.code === "22023") return error(fallo.message);
+    console.error("Error al asignar sucursal", fallo.code, fallo.message);
+    return error("No se pudo guardar. Intente de nuevo.");
+  }
+
+  revalidatePath(RUTA_PERMISOS);
+  redirect(`${RUTA_PERMISOS}/${id}?sucursal=1`);
+}

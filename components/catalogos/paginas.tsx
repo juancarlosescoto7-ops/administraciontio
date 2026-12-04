@@ -15,13 +15,14 @@ import {
 } from "@/lib/catalogos/presentacion";
 import { tablaCatalogo, type Fila } from "@/lib/catalogos/tabla";
 import { filtroBusqueda, limpiarBusqueda, valoresDesdeRegistro } from "@/lib/catalogos/validacion";
-import { formatearFechaHora, formatearMoneda, hoyEnTegucigalpa } from "@/lib/formato";
+import { formatearFechaHora, hoyEnTegucigalpa } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { Cargando, Encabezado, EstadoVacio, InsigniaEstado, SinPermiso } from "@/components/encabezado";
 import { InsigniaVehiculo } from "@/components/flota/insignias";
 import { Desplegable } from "@/components/operaciones";
 import { Notificacion } from "@/components/notificacion";
 import { Plegable } from "@/components/plegable";
+import { FichaCliente } from "@/components/clientes/ficha-cliente";
 import { FormularioCatalogo } from "./formulario-catalogo";
 
 type ParametrosBusqueda = Promise<Record<string, string | string[] | undefined>>;
@@ -301,10 +302,6 @@ async function ContenidoDetalle({
   if (!data) notFound();
   const fila = data as unknown as Fila;
   const editable = puedeEditar(def.clave, usuario);
-  const pendiente =
-    def.clave === "clientes"
-      ? Number((await supabase.from("saldos_clientes").select("pendiente").eq("cliente_id", id).maybeSingle()).data?.pendiente ?? 0)
-      : 0;
 
   return (
     <>
@@ -325,14 +322,7 @@ async function ContenidoDetalle({
 
       {guardado === "1" && <Notificacion mensaje="Datos guardados correctamente." />}
 
-      {pendiente > 0 && (
-        <p role="status" className="aviso aviso-error mb-4 text-sm">
-          Este cliente tiene cargos pendientes por {formatearMoneda(pendiente)}.{" "}
-          <Link href={`/finanzas/pendientes/${id}`} className="font-medium underline">
-            Ver estado de cuenta
-          </Link>
-        </p>
-      )}
+      {def.clave === "clientes" && <FichaCliente clienteId={id} activo={Boolean(fila.activo)} usuario={usuario} />}
 
       {/* Ficha en lectura y edición, ambas plegadas hasta que se necesiten. */}
       <Plegable titulo="Datos">

@@ -58,6 +58,12 @@ const iniciarConKm = async (titulo) => {
   return km;
 };
 const visible = (selector) => esperar(`document.querySelector(${JSON.stringify(selector)})?.checkVisibility()`);
+// Vehículo o conductor: tarjeta con su disponibilidad (espera a que esté libre y la marca).
+const elegir = async (idCampo, valor) => {
+  const selector = `#${idCampo} input[value="${valor}"]`;
+  await esperar(`(() => { const r = document.querySelector(${JSON.stringify(selector)}); return Boolean(r && !r.disabled); })()`);
+  await marcar(selector);
+};
 const faltan = async (...fragmentos) => {
   const actual = await texto();
   return fragmentos.filter((f) => !actual.includes(f));
@@ -81,18 +87,19 @@ try {
   await ir("/alquileres/nuevo");
   await elegirCliente();
   await visible("input[name=entrega]");
-  await llenar("input[name=entrega]", `${dia(6)}T09:00`);
-  await llenar("input[name=devolucion]", `${dia(9)}T09:00`);
-  await llenar("select[name=tarifa]", tarifaDia);
-  await pulsar("Ver disponibilidad");
-  await visible("#campo-vehiculo_id");
-  const revision = await faltan("Días cobrables", "3 (bloques", L("3,600.00"), codigoAlquiler, codigoOcupado, "Ocupado", "Libre");
-  comprobar("disponibilidad: 3 días, precio propuesto L 3,600 y el vehículo reservado aparece ocupado", revision.length === 0, revision.join(" | "));
-  comprobar("el vehículo ocupado no se ofrece para reservar y el precio viene propuesto",
-    (await evaluar(`![...document.querySelector('#campo-vehiculo_id').options].some((o) => o.value === ${JSON.stringify(vOcupado)})`)) &&
+  await llenar("#campo-entrega", `${dia(6)}T09:00`);
+  await llenar("#campo-devolucion", `${dia(9)}T09:00`);
+  await llenar("#campo-tarifa_id", tarifaDia);
+  // Una sola pantalla: la disponibilidad aparece sola al indicar las fechas.
+  await esperar(`Boolean(document.querySelector('#campo-vehiculo_id input[value="${vOcupado}"]'))`);
+  await esperar("document.querySelector('#campo-precio')?.value === '3600.00'");
+  const revision = await faltan("3 días ×", L("3,600.00"), codigoAlquiler, codigoOcupado, "Ocupado", "Libre");
+  comprobar("misma pantalla: 3 días, precio propuesto L 3,600 y el vehículo reservado aparece ocupado", revision.length === 0, revision.join(" | "));
+  comprobar("el vehículo ocupado no se puede elegir y el precio viene propuesto",
+    (await evaluar(`document.querySelector('#campo-vehiculo_id input[value="${vOcupado}"]').disabled`)) &&
       (await evaluar("document.querySelector('#campo-precio').value")) === "3600.00");
   await capturar("e5-01-nueva-reserva");
-  await llenar("#campo-vehiculo_id", vAlquiler);
+  await elegir("campo-vehiculo_id", vAlquiler);
   await pulsar("Confirmar reserva");
   comprobar("reserva confirmada", await esperar("location.pathname.startsWith('/alquileres/') && document.body.innerText.includes('Reserva registrada')", 20000));
   const rutaAlquiler = (await ruta()).split("?")[0];
@@ -136,14 +143,13 @@ try {
   // 3. Operador: transporte con tarifa, inicio y finalización
   await ir("/transportes/nuevo");
   await elegirCliente();
-  await visible("select[name=tarifa]");
-  await llenar("select[name=tarifa]", tarifaServicio);
-  await pulsar("Proponer");
+  await visible("#campo-tarifa_id");
+  await llenar("#campo-tarifa_id", tarifaServicio);
   comprobar("la tarifa propone el precio del transporte", await esperar("document.querySelector('#campo-precio')?.value === '800.00'"));
   await llenar("#campo-origen", `${MARCA} Hotel Real InterContinental`);
   await llenar("#campo-destino", "Aeropuerto Palmerola");
-  await llenar("#campo-vehiculo_id", vTransporte);
-  await llenar("#campo-conductor_id", conductor);
+  await elegir("campo-vehiculo_id", vTransporte);
+  await elegir("campo-conductor_id", conductor);
   await pulsar("Registrar solicitud");
   comprobar("solicitud de transporte registrada con recursos",
     (await esperar("location.pathname.startsWith('/transportes/') && document.body.innerText.includes('Solicitud registrada')", 20000)) &&

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { requerirUsuario } from "@/lib/auth/sesion";
 import { estadoMantenimiento, formatearKm } from "@/lib/flota/definiciones";
@@ -13,6 +14,11 @@ export default function PaginaFlota() {
       <Encabezado
         titulo="Kilometraje y mantenimiento"
         descripcion="Kilometraje de cada vehículo según sus viajes, alquileres, traslados y mantenimientos. Cada salida debe coincidir con la llegada anterior."
+        acciones={
+          <Link href="/prevenciones" className="boton boton-secundario">
+            Prevenciones
+          </Link>
+        }
       />
       <Suspense fallback={<Cargando />}>
         <Listado />
@@ -35,16 +41,26 @@ async function Listado() {
   const vencidos = filas.filter(
     (fila) => fila.activo && estadoMantenimiento({ km_para_mantenimiento: fila.km_para_mantenimiento, proxima_fecha: fila.proxima_fecha }, hoy) === "vencido",
   ).length;
+  const fallas = filas.reduce((total, fila) => total + (fila.fallas_pendientes ?? 0), 0);
 
   if (error) return <p role="alert" className="aviso aviso-error">No se pudo cargar la flota.</p>;
   return (
     <>
-      {(descuadres > 0 || vencidos > 0) && (
+      {(descuadres > 0 || vencidos > 0 || fallas > 0) && (
         <ul role="status" className="aviso aviso-advertencia mb-4 list-disc pl-8">
           {descuadres > 0 && (
             <li>
               {descuadres === 1 ? "Hay 1 recorrido" : `Hay ${descuadres} recorridos`} cuya salida no coincide con la llegada anterior. Revise el
               detalle del vehículo.
+            </li>
+          )}
+          {fallas > 0 && (
+            <li>
+              {fallas === 1 ? "Hay 1 falla reportada pendiente" : `Hay ${fallas} fallas reportadas pendientes`}. Revísela en{" "}
+              <Link href="/prevenciones" className="underline">
+                Prevenciones
+              </Link>
+              .
             </li>
           )}
           {vencidos > 0 && <li>{vencidos === 1 ? "1 vehículo tiene" : `${vencidos} vehículos tienen`} el mantenimiento vencido.</li>}
@@ -73,6 +89,12 @@ async function Listado() {
             etiqueta: "Descuadres",
             numerica: true,
             celda: (f) => (f.descuadres ? <span className="insignia insignia-peligro">{f.descuadres}</span> : "0"),
+          },
+          {
+            clave: "fallas",
+            etiqueta: "Fallas",
+            numerica: true,
+            celda: (f) => (f.fallas_pendientes ? <span className="insignia insignia-advertencia">{f.fallas_pendientes}</span> : "0"),
           },
           {
             clave: "mantenimiento",

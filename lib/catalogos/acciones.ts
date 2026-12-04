@@ -161,6 +161,10 @@ function traducirError(def: DefinicionCatalogo, error: PostgrestError): Partial<
   if (error.code === "42501") {
     return { error: "Su rol no permite realizar esta operación." };
   }
+  // Mensajes de la base ya en español (p. ej., «Elija en la barra superior la sucursal…»).
+  if (error.code === "22023") {
+    return { error: error.message };
+  }
   if (error.code === "23514" || error.code === "22P02" || error.code === "22003") {
     return { error: "Algún dato no cumple las reglas del sistema. Revise los valores." };
   }

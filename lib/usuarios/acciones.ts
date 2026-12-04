@@ -6,7 +6,7 @@ import { esRol, puedeAdministrarUsuarios } from "@/lib/auth/roles";
 import { usuarioActivoOpcional } from "@/lib/auth/sesion";
 import { esUuid } from "@/lib/catalogos/presentacion";
 import { createClient } from "@/lib/supabase/server";
-import type { EstadoUsuario } from "./estado";
+import type { EstadoEliminarUsuario, EstadoUsuario } from "./estado";
 
 /**
  * Cambia nombre, rol o estado de un perfil mediante public.actualizar_perfil,
@@ -80,4 +80,39 @@ export async function actualizarUsuario(
 
   revalidatePath("/configuracion/usuarios");
   redirect(`/configuracion/usuarios/${id}?guardado=1`);
+}
+
+/**
+ * Elimina un usuario (perfil y cuenta de Auth) mediante public.eliminar_usuario,
+ * que en la base exige desarrollador activo y motivo, rechaza la propia cuenta,
+ * las de desarrollador y al último administrador activo, y deja registro en la
+ * bitácora. Si el usuario ya registró operaciones, la base lo impide (23503).
+ */
+export async function eliminarUsuario(
+  id: string,
+  anterior: EstadoEliminarUsuario,
+  formData: FormData,
+): Promise<EstadoEliminarUsuario> {
+  const error = (mensaje: string): EstadoEliminarUsuario => ({ revision: anterior.revision + 1, error: mensaje });
+
+  const usuario = await usuarioActivoOpcional();
+  if (!usuario?.esDesarrollador) return error("Solo el desarrollador puede eliminar usuarios.");
+  if (!esUuid(id)) return error("Usuario no válido.");
+  if (id === usuario.id) return error("No puede eliminar su propia cuenta.");
+
+  const motivo = String(formData.get("motivo") ?? "").trim();
+  if (!motivo) return error("Indique el motivo de la eliminación.");
+  if (motivo.length > 300) return error("El motivo admite como máximo 300 caracteres.");
+
+  const supabase = await createClient();
+  const { error: fallo } = await supabase.rpc("eliminar_usuario", { p_id: id, p_motivo: motivo });
+  if (fallo) {
+    if (["42501", "P0002", "22023", "23503"].includes(fallo.code)) return error(fallo.message);
+    console.error("Error al eliminar usuario", fallo.code, fallo.message);
+    return error("No se pudo eliminar. Intente de nuevo.");
+  }
+
+  revalidatePath("/configuracion/usuarios");
+  revalidatePath("/configuracion/permisos");
+  redirect("/configuracion/usuarios?eliminado=1");
 }

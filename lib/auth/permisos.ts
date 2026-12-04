@@ -116,6 +116,13 @@ export const GRUPOS_MODULOS: readonly GrupoModulos[] = [
         ],
       },
       {
+        clave: "modulo.prevenciones",
+        etiqueta: "Prevenciones",
+        descripcion: "Fallas vistas o escuchadas en los vehículos.",
+        rutas: ["/prevenciones"],
+        funciones: [{ clave: "gestionarPrevenciones", etiqueta: "Registrar y cerrar fallas de los vehículos" }],
+      },
+      {
         clave: "modulo.conductores",
         etiqueta: "Conductores",
         descripcion: "Ver los conductores.",
@@ -193,6 +200,13 @@ export const GRUPOS_MODULOS: readonly GrupoModulos[] = [
         descripcion: "Resultados, cuentas por cobrar y pagar, caja y bancos.",
         rutas: ["/reportes"],
         funciones: [{ clave: "verReportes", etiqueta: "Ver los reportes consolidados" }],
+      },
+      {
+        clave: "modulo.descuentos",
+        etiqueta: "Descuentos",
+        descripcion: "Descuentos a clientes en los servicios y en los cargos.",
+        rutas: [],
+        funciones: [{ clave: "otorgarDescuentos", etiqueta: "Otorgar, cambiar y reversar descuentos" }],
       },
       {
         clave: "modulo.correcciones",

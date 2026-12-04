@@ -6,8 +6,12 @@ import { decimal, decimalOpcional, opcional } from "@/lib/finanzas/montos";
 import { aFechaHoraLocal } from "@/lib/formato";
 import { camposKmSalida } from "@/lib/flota/definiciones";
 import { fallo, procesar, clave, SIN_CLAVE, texto, traducir } from "@/lib/operaciones";
+import { camposRevisionFallas, idsFallas } from "@/lib/flota/prevenciones";
+import { revisarFallas } from "@/lib/flota/revision";
 import { leerLineas, NOMBRE_CAMPO_LINEAS } from "@/lib/bonos/lineas";
 import { falloTrasServicio, registrarLineas } from "@/lib/bonos/servidor";
+import { camposDescuentoAlta } from "@/lib/descuentos/definiciones";
+import { descuentoDelAlta, pactarTrasAlta } from "@/lib/descuentos/servidor";
 import {
   camposCancelar,
   camposConvertir,
@@ -25,22 +29,27 @@ const SIN_CONFIRMAR = fallo("Revise los campos marcados.", { confirmar: "Marque 
 const ruta = (id: string) => `/ambulancias/${id}`;
 const ahora = () => aFechaHoraLocal(new Date());
 
-/** Solicitud: membresiaId nulo = particular; tarifaId, la tarifa que propuso el precio. */
+/** Solicitud: membresiaId nulo = particular (con la tarifa que propuso el precio, si se eligió). */
 export async function registrarTraslado(
   clienteId: string,
   membresiaId: string | null,
-  tarifaId: string | null,
   anterior: EstadoFormulario,
   formData: FormData,
 ): Promise<EstadoFormulario> {
   const tipo: TipoTraslado = membresiaId ? "cubierto" : "particular";
-  const campos = camposSolicitud({ tipo, beneficiarios: [], vehiculos: [], conductores: [], ahora: ahora() });
+  // Solo el traslado particular tiene precio que descontar.
+  const campos = [
+    ...camposSolicitud({ tipo, beneficiarios: [], ahora: ahora() }),
+    ...(tipo === "particular" ? camposDescuentoAlta() : []),
+  ];
   return procesar(anterior, formData, campos, "gestionarTraslados", async (datos, supabase) => {
     const idempotencia = clave(formData);
     if (!idempotencia) return SIN_CLAVE;
-    if (!esUuid(clienteId) || (membresiaId !== null && !esUuid(membresiaId)) || (tarifaId !== null && !esUuid(tarifaId))) {
-      return INVALIDA;
-    }
+    if (!esUuid(clienteId) || (membresiaId !== null && !esUuid(membresiaId))) return INVALIDA;
+    const tarifaId = tipo === "particular" ? texto(datos.tarifa_id) : null;
+    // El descuento se valida antes de guardar nada (y exige el permiso).
+    const alta = await descuentoDelAlta(datos, texto(datos.precio));
+    if ("error" in alta) return alta;
     // Bonos y gastos del traslado: se validan antes de guardar nada.
     const lectura = leerLineas(formData.get(NOMBRE_CAMPO_LINEAS));
     if (lectura.error !== undefined) return fallo(lectura.error);
@@ -57,13 +66,15 @@ export async function registrarTraslado(
       p_destino: opcional(texto(datos.destino)),
       p_motivo: opcional(texto(datos.motivo)),
       p_precio: decimalOpcional(texto(datos.precio)),
-      p_tarifa_id: opcional(tipo === "particular" ? tarifaId : null),
+      p_tarifa_id: opcional(tarifaId),
       p_notas: opcional(texto(datos.notas)),
       p_vehiculo_id: opcional(texto(datos.vehiculo_id)),
       p_conductor_id: opcional(texto(datos.conductor_id)),
       p_programar: datos.programar === true,
     });
     if (error) return traducir(error);
+    const errorDescuento = await pactarTrasAlta(supabase, "traslado", data, alta.descuento, "el traslado");
+    if (errorDescuento) return errorDescuento;
     const errorLineas = await registrarLineas(supabase, "traslado", data, lectura.lineas);
     if (errorLineas) return falloTrasServicio("el traslado", errorLineas);
     return { destino: `${ruta(data)}?guardado=1` };
@@ -89,9 +100,18 @@ export async function revalidarCobertura(id: string, anterior: EstadoFormulario,
   });
 }
 
-export async function iniciarTraslado(id: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposKmSalida(null), "gestionarTraslados", async (datos, supabase) => {
+/** fallas: las pendientes de la ambulancia que se mostraron al iniciar (hay que confirmar su revisión). */
+export async function iniciarTraslado(
+  id: string,
+  fallas: string[],
+  anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
+  const campos = [...camposKmSalida(null), ...camposRevisionFallas(idsFallas(fallas)?.length ?? 0, true)];
+  return procesar(anterior, formData, campos, "gestionarTraslados", async (datos, supabase) => {
     if (!esUuid(id)) return INVALIDA;
+    const errorFallas = await revisarFallas(supabase, "traslado", id, fallas, datos);
+    if (errorFallas) return errorFallas;
     const { data, error } = await supabase.rpc("iniciar_traslado", {
       p_traslado_id: id,
       p_km_salida: Number(datos.km_salida),
@@ -105,7 +125,7 @@ export async function iniciarTraslado(id: string, anterior: EstadoFormulario, fo
 }
 
 export async function asignarRecursos(id: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposRecursos([], []), "gestionarTraslados", async (datos, supabase) => {
+  return procesar(anterior, formData, camposRecursos(), "gestionarTraslados", async (datos, supabase) => {
     if (!esUuid(id)) return INVALIDA;
     const { error } = await supabase.rpc("asignar_recursos_traslado", {
       p_traslado_id: id,

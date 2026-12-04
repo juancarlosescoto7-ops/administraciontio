@@ -1,6 +1,7 @@
-import type { Campo, Opcion } from "@/lib/catalogos/definiciones";
+import type { Campo, Opcion, TarifaCampo } from "@/lib/catalogos/definiciones";
 import { puede, type Sujeto } from "@/lib/auth/roles";
 import { camposKmSalida } from "@/lib/flota/definiciones";
+import { formatearMoneda } from "@/lib/formato";
 import type { Database } from "@/lib/supabase/tipos-bd";
 
 type Enums = Database["public"]["Enums"];
@@ -71,19 +72,54 @@ export function accionesAlquiler(estado: EstadoAlquiler, rol: Sujeto): AccionesA
 
 // --- Campos -------------------------------------------------------------
 
-export function camposReserva(vehiculos: readonly Opcion[], precio: string | null): Campo[] {
+const CAMPO_ENTREGA: Campo = { nombre: "entrega", etiqueta: "Entrega prevista", tipo: "fecha_hora", requerido: true };
+const CAMPO_DEVOLUCION: Campo = {
+  nombre: "devolucion",
+  etiqueta: "Devolución prevista",
+  tipo: "fecha_hora",
+  requerido: true,
+  duracionDesde: "entrega",
+  ayuda: "Indíquela o calcúlela con una duración. Un día equivale a 24 horas.",
+};
+const campoVehiculo = (alquilerId?: string): Campo => ({
+  nombre: "vehiculo_id",
+  etiqueta: "Vehículo",
+  tipo: "seleccion",
+  requerido: true,
+  opcionesDinamicas: true,
+  recurso: { actividad: "alquileres", tipo: "vehiculo", ...(alquilerId ? { origen: { tipo: "alquiler", id: alquilerId } } : {}) },
+});
+
+/**
+ * Reserva en una sola pantalla: fechas, vehículo libre (en vivo), tarifa que
+ * propone el precio y precio pactado. La base vuelve a comprobar todo al guardar.
+ */
+export function camposReserva({ ahora, tarifas = [] }: { ahora?: string; tarifas?: readonly TarifaCampo[] } = {}): Campo[] {
   return [
-    { nombre: "vehiculo_id", etiqueta: "Vehículo", tipo: "seleccion", requerido: true, opciones: vehiculos, opcionesDinamicas: true },
-    { nombre: "precio", etiqueta: "Precio total pactado", tipo: "monto", requerido: true, predeterminado: precio ?? undefined, ayuda: "Propuesto por la tarifa; puede ajustarse." },
+    { ...CAMPO_ENTREGA, predeterminado: ahora },
+    CAMPO_DEVOLUCION,
+    campoVehiculo(),
+    { nombre: "tarifa_id", etiqueta: "Tarifa", tipo: "seleccion", opcionesDinamicas: true, tarifas, ayuda: "Propone el precio; puede ajustarse." },
+    { nombre: "precio", etiqueta: "Precio total pactado", tipo: "monto", requerido: true },
     { nombre: "notas", etiqueta: "Observaciones", tipo: "texto_largo", max: 1000 },
   ];
 }
 
-export function camposModificar(vehiculos: readonly Opcion[]): Campo[] {
+/** Tarifas de alquiler para el selector: las «por día» se multiplican por los días. */
+export function tarifasAlquiler(filas: readonly { id: string; nombre: string; precio_base: number; unidad: string }[]): TarifaCampo[] {
+  return filas.map((t) => ({
+    valor: t.id,
+    etiqueta: `${t.nombre} · ${formatearMoneda(t.precio_base)}${t.unidad === "dia" ? " por día" : " por servicio"}`,
+    precio: String(t.precio_base),
+    porDia: t.unidad === "dia",
+  }));
+}
+
+export function camposModificar(alquilerId?: string): Campo[] {
   return [
-    { nombre: "vehiculo_id", etiqueta: "Vehículo", tipo: "seleccion", requerido: true, opciones: vehiculos, opcionesDinamicas: true },
-    { nombre: "entrega", etiqueta: "Entrega prevista", tipo: "fecha_hora", requerido: true },
-    { nombre: "devolucion", etiqueta: "Devolución prevista", tipo: "fecha_hora", requerido: true },
+    CAMPO_ENTREGA,
+    CAMPO_DEVOLUCION,
+    campoVehiculo(alquilerId),
     { nombre: "precio", etiqueta: "Precio total pactado", tipo: "monto", requerido: true },
     { nombre: "notas", etiqueta: "Observaciones", tipo: "texto_largo", max: 1000 },
     { nombre: "motivo", etiqueta: "Motivo del cambio", tipo: "texto_largo", requerido: true, max: 300 },

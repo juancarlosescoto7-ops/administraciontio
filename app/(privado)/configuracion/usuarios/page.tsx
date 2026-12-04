@@ -6,17 +6,21 @@ import { requerirUsuario } from "@/lib/auth/sesion";
 import { formatearFechaHora } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { Cargando, Encabezado, InsigniaEstado, SinPermiso } from "@/components/encabezado";
+import { Notificacion } from "@/components/notificacion";
 
-export default function PaginaUsuarios() {
+type PropsUsuarios = PageProps<"/configuracion/usuarios">;
+
+export default function PaginaUsuarios({ searchParams }: PropsUsuarios) {
   return (
     <Suspense fallback={<Cargando />}>
-      <ContenidoUsuarios />
+      <ContenidoUsuarios searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ContenidoUsuarios() {
+async function ContenidoUsuarios({ searchParams }: Pick<PropsUsuarios, "searchParams">) {
   const usuario = await requerirUsuario();
+  const { eliminado } = await searchParams;
   if (!puedeAdministrarUsuarios(usuario)) {
     return (
       <>
@@ -29,7 +33,7 @@ async function ContenidoUsuarios() {
   const supabase = await createClient();
   const { data: perfiles, error } = await supabase
     .from("perfiles")
-    .select("id, nombre, correo, rol, activo, es_desarrollador, created_at")
+    .select("id, nombre, correo, rol, activo, es_desarrollador, created_at, sucursal_id, sucursal:sucursales(nombre)")
     .order("activo", { ascending: false })
     .order("nombre");
 
@@ -52,8 +56,13 @@ async function ContenidoUsuarios() {
             con rol Operador; ábralo, asigne el rol, márquelo como activo e indique el motivo.
           </li>
           {usuario.esDesarrollador && <li>Los módulos y funciones de cada usuario se encienden o apagan en Permisos.</li>}
+          {usuario.esDesarrollador && (
+            <li>Para eliminar un usuario, ábralo: solo se puede si nunca registró operaciones; si no, desactívelo.</li>
+          )}
         </ul>
       </div>
+
+      {eliminado === "1" && <Notificacion mensaje="Usuario eliminado." />}
 
       {error ? (
         <p role="alert" className="aviso aviso-error">
@@ -75,7 +84,7 @@ async function ContenidoUsuarios() {
                   <span className="text-sm texto-tenue break-all">{presentarAcceso(perfil.correo) ?? "Sin usuario"}</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <span>{ETIQUETAS_ROL[perfil.rol]}</span>
+                  <span>{ETIQUETAS_ROL[perfil.rol]} · {perfil.sucursal?.nombre ?? (perfil.sucursal_id ? "Otra sucursal" : "Todas las sucursales")}</span>
                   {perfil.es_desarrollador && <span className="insignia insignia-info">Desarrollador</span>}
                   <InsigniaEstado activo={perfil.activo} />
                   <span className="texto-tenue">Alta: {formatearFechaHora(perfil.created_at)}</span>

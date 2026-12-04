@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ETIQUETAS_ESTADO_TRASLADO } from "@/lib/ambulancias/definiciones";
 import { ETIQUETAS_ESTADO_ALQUILER } from "@/lib/alquileres/definiciones";
 import { ETIQUETAS_ESTADO_TRANSPORTE } from "@/lib/transportes/definiciones";
-import type { AccesoRapido, Tono } from "@/lib/accesos";
+import { ACCESOS_PRINCIPALES, type AccesoRapido, type Tono } from "@/lib/accesos";
 import { formatearMoneda } from "@/lib/formato";
 import {
   ETIQUETAS_SERVICIO_PROXIMO,
@@ -351,8 +351,36 @@ export function TarjetaModulo({
 }
 
 
-/** Registros de uso frecuente, siempre a la vista; el primero, destacado. */
+function ListaAccesos({ accesos, destacarPrimero }: { accesos: readonly AccesoRapido[]; destacarPrimero: boolean }) {
+  // Se destaca en blanco el primer acceso que no es una urgencia.
+  const destacado = destacarPrimero ? accesos.findIndex((acceso) => !acceso.urgente) : -1;
+  return (
+    <ul className="banda-accesos-lista">
+      {accesos.map((acceso, indice) => (
+        <li key={acceso.href}>
+          <Link
+            href={acceso.href}
+            className={`acceso ${acceso.urgente ? "border-white bg-[var(--peligro)] hover:bg-[var(--peligro-hover)]" : indice === destacado ? "acceso-principal" : ""}`}
+          >
+            <span className={`acceso-icono ${acceso.urgente ? "text-[var(--peligro)]" : ""}`}>
+              <Icono nombre={acceso.icono} className="size-5" />
+            </span>
+            <span className="acceso-texto">{acceso.etiqueta}</span>
+            <Icono nombre="flecha" className="acceso-flecha size-4" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Registros de uso frecuente: los principales a la vista (el primero que no
+ * es urgencia, destacado) y el resto en «Más acciones».
+ */
 export function BandaAccesos({ accesos }: { accesos: readonly AccesoRapido[] }) {
+  const principales = accesos.slice(0, ACCESOS_PRINCIPALES);
+  const otros = accesos.slice(ACCESOS_PRINCIPALES);
   return (
     <section aria-labelledby="titulo-accesos" className="banda-accesos aparecer mt-4" style={{ "--orden": 1 } as CSSProperties}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -361,19 +389,17 @@ export function BandaAccesos({ accesos }: { accesos: readonly AccesoRapido[] }) 
         </h2>
         <p className="text-sm text-white/85">Lo que más se registra, a un clic</p>
       </div>
-      <ul className="banda-accesos-lista">
-        {accesos.map((acceso, indice) => (
-          <li key={acceso.href}>
-            <Link href={acceso.href} className={`acceso ${indice === 0 ? "acceso-principal" : ""}`}>
-              <span className="acceso-icono">
-                <Icono nombre={acceso.icono} className="size-5" />
-              </span>
-              <span className="acceso-texto">{acceso.etiqueta}</span>
-              <Icono nombre="flecha" className="acceso-flecha size-4" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <ListaAccesos accesos={principales} destacarPrimero />
+      {otros.length > 0 && (
+        <details className="mt-3">
+          <summary className="w-fit cursor-pointer rounded-md text-sm font-semibold text-white/90 hover:text-white">
+            Más acciones ({otros.length})
+          </summary>
+          <div className="mt-3">
+            <ListaAccesos accesos={otros} destacarPrimero={false} />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

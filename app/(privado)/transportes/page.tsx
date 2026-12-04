@@ -11,13 +11,21 @@ import {
   ETIQUETAS_ESTADO_TRANSPORTE,
   type EstadoTransporte,
 } from "@/lib/transportes/definiciones";
-import { formatearFechaHora, formatearMoneda, momentoDesdeLocal } from "@/lib/formato";
+import { formatearFechaHora, formatearMoneda, hoyEnTegucigalpa, momentoDesdeLocal } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { Cargando, Encabezado } from "@/components/encabezado";
 import { InsigniaFinanciera } from "@/components/ambulancias/insignias";
 import { FormularioFiltros, leerFiltros, type ParametrosBusqueda } from "@/components/finanzas/filtros";
 import { Tabla } from "@/components/finanzas/tabla";
 import { InsigniaEstado } from "@/components/operaciones";
+import { AgendaRapida, EnlaceSiguientePaso } from "@/components/agenda-rapida";
+
+/** Lo que toca hacer con un servicio según su estado y recursos. */
+function siguientePaso(f: { estado: string | null; vehiculo_nombre: string | null; conductor_nombre: string | null }): string | null {
+  if (f.estado === "en_curso") return "Finalizar";
+  if (f.estado === "solicitado" || f.estado === "programado") return f.vehiculo_nombre && f.conductor_nombre ? "Iniciar" : "Asignar recursos";
+  return null;
+}
 
 export default function PaginaTransportes({ searchParams }: PageProps<"/transportes">) {
   return (
@@ -71,6 +79,7 @@ async function Listado({ searchParams }: { searchParams: ParametrosBusqueda }) {
   const filas = (data ?? []).slice(0, LIMITE_LISTADO).map((fila) => ({ ...fila, id: fila.id! }));
   return (
     <>
+      <AgendaRapida ruta="/transportes" hoy={hoyEnTegucigalpa()} actual={filtros} />
       <FormularioFiltros filtros={filtros} estados={ESTADOS_LISTADO_TRANSPORTE} placeholder="Cliente, lugar, vehículo o conductor…" />
       {error ? (
         <p role="alert" className="aviso aviso-error">No se pudo cargar el listado.</p>
@@ -85,6 +94,7 @@ async function Listado({ searchParams }: { searchParams: ParametrosBusqueda }) {
             { clave: "ruta", etiqueta: "Origen → destino", celda: (f) => `${f.origen} → ${f.destino}` },
             { clave: "vehiculo", etiqueta: "Vehículo", celda: (f) => f.vehiculo_nombre ?? "Sin asignar" },
             { clave: "conductor", etiqueta: "Conductor", celda: (f) => f.conductor_nombre ?? "Sin asignar" },
+            { clave: "siguiente", etiqueta: "Siguiente paso", celda: (f) => <EnlaceSiguientePaso href={`/transportes/${f.id}`} texto={siguientePaso(f)} /> },
             {
               clave: "estado",
               etiqueta: "Estado",

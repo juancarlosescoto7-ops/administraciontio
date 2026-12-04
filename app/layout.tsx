@@ -12,9 +12,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-// Aplica la preferencia del menú antes de pintar, sin parpadeo: «fijo» o, por
-// omisión, ocultación automática (empieza desplegado y se oculta solo).
-const PREFERENCIA_MENU = `(function(r){var m=null;try{m=localStorage.getItem("erp-menu")}catch(e){}if(m==="fijo")r.dataset.menu="fijo";else r.dataset.menuAuto="flotante"})(document.documentElement)`;
+// Aplica la preferencia del menú antes de pintar, sin parpadeo: por omisión
+// «fijo» (siempre abierto); «auto» si el usuario lo eligió (se oculta solo).
+const PREFERENCIA_MENU = `(function(r){var m=null;try{m=localStorage.getItem("erp-menu")}catch(e){}if(m==="auto")r.dataset.menuAuto="flotante";else r.dataset.menu="fijo"})(document.documentElement)`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

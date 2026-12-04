@@ -6,6 +6,7 @@ import type { Campo } from "@/lib/catalogos/definiciones";
 import type { EstadoFormulario } from "@/lib/catalogos/estado";
 import { useHidratado } from "@/components/use-hidratado";
 import { CampoDuracion } from "@/components/duracion";
+import { CampoFechaFin, CampoTarifa, SelectorRecurso } from "@/components/campos-servicio";
 
 type Accion = (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
 
@@ -132,6 +133,16 @@ export function CampoFormulario({
     "aria-describedby": idDescripcion,
     required: campo.requerido,
   } as const;
+
+  if (campo.recurso) {
+    return <SelectorRecurso campo={campo} recurso={campo.recurso} valor={valor} error={error} id={id} />;
+  }
+  if (campo.tipo === "fecha_hora" && campo.duracionDesde) {
+    return <CampoFechaFin campo={campo} desde={campo.duracionDesde} valor={valor} id={id} comunes={comunes} error={error} />;
+  }
+  if (campo.tipo === "seleccion" && campo.tarifas) {
+    return <CampoTarifa campo={campo} tarifas={campo.tarifas} valor={valor} id={id} comunes={comunes} />;
+  }
 
   if (campo.tipo === "booleano") {
     return (

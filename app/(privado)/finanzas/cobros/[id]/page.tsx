@@ -51,10 +51,15 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         titulo={`Cobro de ${cobro.cliente_nombre}`}
         descripcion={<InsigniaFinanciera estado={cobro.estado} />}
         volver={{ href: "/finanzas/cobros", etiqueta: "Cobros" }}
+        acciones={
+          <Link href={`/finanzas/cobros/${id}/recibo`} className="boton boton-secundario">
+            Imprimir recibo
+          </Link>
+        }
       />
       <AvisoOperacion
         parametros={parametros}
-        mensajes={{ guardado: "Cobro registrado.", corregido: "Corrección registrada." }}
+        mensajes={{ guardado: "Cobro registrado. Puede imprimir el recibo.", corregido: "Corrección registrada." }}
       />
 
       <ResumenImportes

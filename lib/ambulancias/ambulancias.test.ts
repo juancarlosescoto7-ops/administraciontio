@@ -61,7 +61,7 @@ describe("fecha y hora de Tegucigalpa (UTC−6)", () => {
 });
 
 describe("formulario de solicitud", () => {
-  const base = { beneficiarios: [], vehiculos: [], conductores: [], ahora: "2026-10-28T08:00" };
+  const base = { beneficiarios: [], ahora: "2026-10-28T08:00" };
   const id = "11111111-1111-4111-8111-111111111111";
 
   it("cubierto exige beneficiario; la duración por omisión es 90", () => {

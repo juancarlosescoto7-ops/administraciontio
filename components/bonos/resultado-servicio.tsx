@@ -5,7 +5,7 @@ import { pagarGastoServicio, agregarGastosServicio } from "@/lib/bonos/acciones"
 import { formatearVoucher, ganancia } from "@/lib/bonos/lineas";
 import { opcionesLineas } from "@/lib/bonos/servidor";
 import { camposPagoGasto } from "@/lib/finanzas/definiciones";
-import { centavosATexto, sumarMontos } from "@/lib/finanzas/montos";
+import { aCentavos, centavosATexto, sumarMontos } from "@/lib/finanzas/montos";
 import { SERVICIOS_GASTO, type TipoServicioGasto } from "@/lib/finanzas/servicios";
 import { formatearFecha, formatearMoneda, hoyEnTegucigalpa } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
@@ -54,8 +54,8 @@ export async function ResultadoServicio({
   const [gastosR, cargosR, opciones] = await Promise.all([
     supabase.from("gastos_de_servicio").select("*").eq(columna, id).order("created_at"),
     tipo === "membresia"
-      ? supabase.from("saldos_periodos").select("monto:precio, aplicado, estado:cargo_estado").eq("membresia_id", id).not("cargo_id", "is", null)
-      : supabase.from("saldos_cargos").select("monto, aplicado, estado").eq("origen_tipo", ORIGEN[tipo]).eq("origen_id", id),
+      ? supabase.from("saldos_periodos").select("monto:precio, aplicado, descontado, estado:cargo_estado").eq("membresia_id", id).not("cargo_id", "is", null)
+      : supabase.from("saldos_cargos").select("monto, aplicado, descontado, estado").eq("origen_tipo", ORIGEN[tipo]).eq("origen_id", id),
     opcionesLineas(supabase),
   ]);
   if (gastosR.error || cargosR.error) {
@@ -70,7 +70,12 @@ export async function ResultadoServicio({
 
   const cargos = (cargosR.data ?? []).filter((c) => c.estado === "vigente");
   const real = cargos.length > 0;
-  const ingreso = real ? sumarMontos(cargos.map((c) => c.monto)) : String(estimado?.monto ?? 0);
+  // Ingreso neto: los descuentos concedidos restan (cuenta 4900).
+  const descontado = sumarMontos(cargos.map((c) => c.descontado));
+  const hayDescuento = Number(descontado) > 0;
+  const ingreso = real
+    ? centavosATexto(cargos.reduce((suma, c) => suma + (aCentavos(c.monto) ?? 0) - (aCentavos(c.descontado) ?? 0), 0))
+    : String(estimado?.monto ?? 0);
   const cobrado = sumarMontos(cargos.map((c) => c.aplicado));
   const vigentes = gastos.filter((g) => g.estado === "registrado");
   const totalGastos = sumarMontos(vigentes.map((g) => g.monto));
@@ -84,9 +89,10 @@ export async function ResultadoServicio({
   const etiquetaIngreso = tipo === "membresia"
     ? real ? "Cuotas emitidas al cliente" : "Cuota mensual (estimado)"
     : real ? "Ingreso del servicio" : "Ingreso estimado (precio pactado)";
-  const notaIngreso = real
+  const notaIngreso = (real
     ? tipo === "membresia" ? "Suma de las cuotas emitidas hasta hoy; crece con cada cuota." : "Es el cargo generado al cliente."
-    : estimado?.nota ?? "Servicio cancelado: no genera ingreso.";
+    : estimado?.nota ?? "Servicio cancelado: no genera ingreso.")
+    + (hayDescuento ? ` Neto de ${formatearMoneda(descontado)} en descuentos.` : "");
   const formularioAgregar = (prefijo: string, titulo: string, destinatario = "") => (
     <FormularioOperacion
       campos={[]}

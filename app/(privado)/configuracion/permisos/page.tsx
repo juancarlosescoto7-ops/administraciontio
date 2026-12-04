@@ -39,7 +39,7 @@ async function ContenidoPermisos() {
   const supabase = await createClient();
   const { data: perfiles, error } = await supabase
     .from("perfiles")
-    .select("id, nombre, correo, rol, activo, es_desarrollador, permisos_denegados")
+    .select("id, nombre, correo, rol, activo, es_desarrollador, permisos_denegados, sucursal_id, sucursal:sucursales(nombre)")
     .order("activo", { ascending: false })
     .order("nombre");
 
@@ -72,7 +72,7 @@ async function ContenidoPermisos() {
                       {perfil.id === usuario.id && <span className="texto-tenue"> (usted)</span>}
                     </span>
                     <span className="text-sm texto-tenue break-all">
-                      {presentarAcceso(perfil.correo) ?? "Sin usuario"} · {ETIQUETAS_ROL[perfil.rol]}
+                      {presentarAcceso(perfil.correo) ?? "Sin usuario"} · {ETIQUETAS_ROL[perfil.rol]} · {perfil.sucursal?.nombre ?? (perfil.sucursal_id ? "Otra sucursal" : "Todas las sucursales")}
                     </span>
                   </span>
                   <span className="flex flex-wrap items-center gap-2">

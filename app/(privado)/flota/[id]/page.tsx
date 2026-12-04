@@ -5,7 +5,7 @@ import { puede } from "@/lib/auth/roles";
 import { requerirUsuario } from "@/lib/auth/sesion";
 import { esUuid } from "@/lib/catalogos/presentacion";
 import { filtroBusqueda } from "@/lib/catalogos/validacion";
-import { registrarMantenimiento } from "@/lib/flota/acciones";
+import { registrarMantenimiento, registrarPrevencion } from "@/lib/flota/acciones";
 import {
   camposMantenimiento,
   estadoMantenimiento,
@@ -17,6 +17,7 @@ import {
   rutaOrigen,
   type OrigenRecorrido,
 } from "@/lib/flota/definiciones";
+import { camposPrevencion, textoFallas } from "@/lib/flota/prevenciones";
 import { aFechaHoraLocal, formatearFecha, formatearFechaHora, hoyEnTegucigalpa, momentoDesdeLocal } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { Cargando, Encabezado } from "@/components/encabezado";
@@ -24,7 +25,7 @@ import { FormularioFiltros, leerFiltros, type ParametrosBusqueda } from "@/compo
 import { AvisoOperacion, FormularioOperacion } from "@/components/finanzas/operaciones";
 import { Datos, Seccion } from "@/components/finanzas/resumen";
 import { Tabla } from "@/components/finanzas/tabla";
-import { InsigniaMantenimiento, InsigniaVehiculo } from "@/components/flota/insignias";
+import { InsigniaMantenimiento, InsigniaPrevencion, InsigniaVehiculo } from "@/components/flota/insignias";
 import { Desplegable } from "@/components/operaciones";
 
 const LIMITE = 300;
@@ -61,13 +62,19 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
   if (filtros.desde) consulta = consulta.gte("salida", momentoDesdeLocal(`${filtros.desde}T00:00`));
   if (filtros.hasta) consulta = consulta.lte("salida", momentoDesdeLocal(`${filtros.hasta}T23:59`));
 
-  const [{ data: recorridos, error }, { data: mantenimientos }] = await Promise.all([
+  const [{ data: recorridos, error }, { data: mantenimientos }, { data: prevenciones }] = await Promise.all([
     consulta,
     supabase
       .from("mantenimientos_vehiculo")
       .select("id, tipo, descripcion, salida, regreso, km_salida, km_llegada, proximo_km, proxima_fecha, notas")
       .eq("vehiculo_id", id)
       .order("salida", { ascending: false })
+      .limit(LIMITE),
+    supabase
+      .from("prevenciones_vehiculo")
+      .select("id, descripcion, estado, created_at, cerrada_en, nota_cierre")
+      .eq("vehiculo_id", id)
+      .order("created_at", { ascending: false })
       .limit(LIMITE),
   ]);
 
@@ -77,6 +84,8 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
   const estado = estadoMantenimiento({ km_para_mantenimiento: v.km_para_mantenimiento, proxima_fecha: v.proxima_fecha }, hoy);
   const registra = puede("gestionarFlota", usuario) && v.activo;
   const descuadres = v.descuadres ?? 0;
+  const fallas = (prevenciones ?? []).filter((p) => p.estado === "pendiente");
+  const registraFalla = puede("gestionarPrevenciones", usuario) && v.activo;
 
   return (
     <>
@@ -90,12 +99,27 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           </Link>
         }
       />
-      <AvisoOperacion parametros={parametros} mensajes={{ mantenimiento: "Mantenimiento registrado." }} />
+      <AvisoOperacion parametros={parametros} mensajes={{ mantenimiento: "Mantenimiento registrado.", prevencion: "Falla registrada." }} />
       {descuadres > 0 && (
         <p role="status" className="aviso aviso-error mb-4">
           {descuadres === 1 ? "1 recorrido no coincide" : `${descuadres} recorridos no coinciden`} con el kilometraje de llegada anterior.
           Use el filtro «Solo descuadres» para revisarlos.
         </p>
+      )}
+
+      {fallas.length > 0 && (
+        <div role="status" className="aviso aviso-advertencia mb-4">
+          <p className="font-medium">{textoFallas(fallas.length)}: el conductor debe revisarlas antes de cada salida.</p>
+          <ul className="mt-1 list-disc pl-5">
+            {fallas.map((f) => (
+              <li key={f.id}>
+                <Link href={`/prevenciones/${f.id}`} className="hover:underline">
+                  {f.descripcion}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <Seccion titulo="Situación">
@@ -106,6 +130,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
             ["En recorrido", v.en_recorrido ? "Sí: falta registrar la llegada" : "No"],
             ["Último movimiento", formatearFechaHora(v.ultima_fecha)],
             ["Recorridos registrados", String(v.recorridos ?? 0)],
+            ["Fallas pendientes", fallas.length === 0 ? "Ninguna" : textoFallas(fallas.length)],
             ["Último mantenimiento", formatearFechaHora(v.ultimo_mantenimiento)],
             [
               "Próximo mantenimiento",
@@ -191,6 +216,46 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         {(recorridos?.length ?? 0) > LIMITE && (
           <p className="mt-3 text-sm texto-tenue">Se muestran los primeros {LIMITE}; use las fechas para acotar.</p>
         )}
+      </Seccion>
+
+      <Seccion titulo="Prevenciones (fallas reportadas)" abierta={fallas.length > 0}>
+        {registraFalla && (
+          <Desplegable titulo="Registrar falla">
+            <p className="mb-4 text-sm texto-tenue">
+              Algo que se vio o se escuchó en el vehículo. Mientras esté pendiente, se mostrará al reservarlo o asignarlo y habrá que confirmar
+              su revisión antes de cada salida.
+            </p>
+            <FormularioOperacion
+              campos={camposPrevencion()}
+              accion={registrarPrevencion.bind(null, id)}
+              textoEnviar="Registrar falla"
+              prefijo="prevencion-"
+            />
+          </Desplegable>
+        )}
+        <Tabla
+          filas={prevenciones ?? []}
+          enlace={(p) => `/prevenciones/${p.id}`}
+          vacio="Sin fallas registradas."
+          columnas={[
+            { clave: "fecha", etiqueta: "Registrada", celda: (p) => formatearFechaHora(p.created_at) },
+            { clave: "falla", etiqueta: "Falla", celda: (p) => <span className="break-words">{p.descripcion}</span> },
+            { clave: "estado", etiqueta: "Estado", celda: (p) => <InsigniaPrevencion estado={p.estado} /> },
+            {
+              clave: "cierre",
+              etiqueta: "Cierre",
+              celda: (p) =>
+                p.cerrada_en ? (
+                  <span className="flex flex-col">
+                    <span>{formatearFechaHora(p.cerrada_en)}</span>
+                    {p.nota_cierre && <span className="text-sm texto-tenue">{p.nota_cierre}</span>}
+                  </span>
+                ) : (
+                  "—"
+                ),
+            },
+          ]}
+        />
       </Seccion>
 
       <Seccion titulo="Mantenimientos">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rutaNuevoCobro } from "@/lib/finanzas/enlaces";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { puede } from "@/lib/auth/roles";
@@ -15,6 +16,7 @@ import { PreguntaSaldoAFavor } from "@/components/finanzas/pregunta-saldo";
 import { AsientosDocumento, Datos, InsigniaFinanciera, ResumenImportes, Seccion } from "@/components/finanzas/resumen";
 import { Desplegable } from "@/components/operaciones";
 import { Tabla } from "@/components/finanzas/tabla";
+import { DescuentosCargo, MENSAJES_DESCUENTO } from "@/components/descuentos/descuentos";
 
 export default function PaginaCargo({ params, searchParams }: PageProps<"/finanzas/cargos/[id]">) {
   return (
@@ -31,10 +33,12 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
   if (!esUuid(id)) notFound();
 
   const supabase = await createClient();
-  const [{ data: cargo }, { data: aplicaciones }] = await Promise.all([
+  const [{ data: cargo }, { data: aplicaciones }, { data: descuentos }] = await Promise.all([
     supabase.from("saldos_cargos").select("*").eq("id", id).maybeSingle(),
     supabase.from("aplicaciones_cobro").select("id, cobro_id, monto, fecha, estado").eq("cargo_id", id).order("created_at"),
+    supabase.from("descuentos_cargo").select("id").eq("cargo_id", id),
   ]);
+  const descuentosIds = (descuentos ?? []).map((d) => d.id);
   if (!cargo || !cargo.cliente_id) notFound();
 
   const [{ data: saldoCliente }, { data: periodo }] = await Promise.all([
@@ -66,13 +70,14 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
       />
       <AvisoOperacion
         parametros={parametros}
-        mensajes={{ guardado: "Cargo registrado.", aplicado: "Saldo a favor aplicado.", corregido: "Cargo anulado." }}
+        mensajes={{ guardado: "Cargo registrado.", aplicado: "Saldo a favor aplicado.", corregido: "Cargo anulado.", ...MENSAJES_DESCUENTO }}
       />
 
       <ResumenImportes
         importes={[
           { etiqueta: "Total del cargo", valor: cargo.monto },
           { etiqueta: "Pagado", valor: cargo.aplicado },
+          ...((aCentavos(cargo.descontado) ?? 0) > 0 ? [{ etiqueta: "Descuentos", valor: cargo.descontado }] : []),
           { etiqueta: "Pendiente", valor: cargo.pendiente, destacado: true },
           { etiqueta: "Saldo a favor del cliente", valor: saldoCliente?.saldo_a_favor ?? 0 },
         ]}
@@ -118,7 +123,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
       />
       {vigente && pendiente > 0 && (
         <p className="mb-6">
-          <Link href={`/finanzas/cobros/nuevo?cliente=${cargo.cliente_id}`} className="boton boton-secundario">
+          <Link href={rutaNuevoCobro(cargo.cliente_id, { volver: ruta, monto: cargo.pendiente })} className="boton boton-secundario">
             Registrar cobro de este cliente
           </Link>
         </p>
@@ -137,12 +142,22 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         />
       </Seccion>
 
+      <DescuentosCargo
+        cargoId={id}
+        montoCargo={cargo.monto}
+        pendiente={cargo.pendiente}
+        vigente={vigente}
+        usuario={usuario}
+        volver={ruta}
+        abierta={parametros.descuento === "1" || parametros.descuento_reversado === "1"}
+      />
+
       {vigente && puede("corregir", usuario) && (
         <Seccion titulo="Correcciones">
           <Desplegable titulo="Anular cargo" peligro>
             <p className="mb-4 text-sm">
-              Reversa el ingreso reconocido. Lo ya pagado ({formatearMoneda(cargo.aplicado)}) vuelve al saldo a favor del cliente;
-              no se mueve dinero.
+              Reversa el ingreso reconocido y sus descuentos. Lo ya pagado ({formatearMoneda(cargo.aplicado)}) vuelve al saldo a
+              favor del cliente; no se mueve dinero.
             </p>
             <FormularioCorreccion
               tipo="cargo"
@@ -157,7 +172,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
 
       {puede("verTesoreria", usuario) && (
         <Seccion titulo="Asientos contables">
-          <AsientosDocumento origenes={[{ tipo: "cargo", id }]} />
+          <AsientosDocumento origenes={[{ tipo: "cargo", id }, ...descuentosIds.map((d) => ({ tipo: "descuento" as const, id: d }))]} />
         </Seccion>
       )}
     </>

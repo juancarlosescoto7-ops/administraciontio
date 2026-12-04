@@ -1,6 +1,7 @@
-import type { Campo, Opcion } from "@/lib/catalogos/definiciones";
+import type { Campo, Opcion, TarifaCampo } from "@/lib/catalogos/definiciones";
 import { puede, type Sujeto } from "@/lib/auth/roles";
 import { campoKmLlegada } from "@/lib/flota/definiciones";
+import { campoRecurso, campoTarifa, type ContextoRecursos } from "@/lib/servicios/campos";
 import type { Database } from "@/lib/supabase/tipos-bd";
 
 type Enums = Database["public"]["Enums"];
@@ -123,10 +124,6 @@ const CAMPO_MINUTOS: Campo = {
   predeterminado: String(DURACION_PREDETERMINADA),
 };
 
-function campoRecurso(nombre: string, etiqueta: string, opciones: readonly Opcion[], seccion?: string): Campo {
-  return { nombre, etiqueta, tipo: "seleccion", opciones, opcionesDinamicas: true, seccion, ayuda: "Opcional hasta iniciar." };
-}
-
 const CAMPO_CONFIRMAR = (etiqueta: string): Campo => ({
   nombre: "confirmar",
   etiqueta,
@@ -139,17 +136,14 @@ const CAMPO_MOTIVO_OBLIGATORIO: Campo = { nombre: "motivo", etiqueta: "Motivo", 
 export function camposSolicitud({
   tipo,
   beneficiarios,
-  vehiculos,
-  conductores,
   ahora,
-  precioPropuesto,
+  tarifas = [],
 }: {
   tipo: TipoTraslado;
   beneficiarios: readonly Opcion[];
-  vehiculos: readonly Opcion[];
-  conductores: readonly Opcion[];
   ahora: string;
-  precioPropuesto?: string | null;
+  /** Solo particular: tarifas que proponen el precio. */
+  tarifas?: readonly TarifaCampo[];
 }): Campo[] {
   const particular = tipo === "particular";
   return [
@@ -165,13 +159,8 @@ export function camposSolicitud({
     ...(particular
       ? ([
           { nombre: "pasajero", etiqueta: "Pasajero", tipo: "texto", max: 200, ayuda: "Si no tiene ficha de beneficiario." },
-          {
-            nombre: "precio",
-            etiqueta: "Precio pactado",
-            tipo: "monto",
-            predeterminado: precioPropuesto ?? undefined,
-            ayuda: "Puede ajustarse; se exige antes de finalizar.",
-          },
+          campoTarifa(tarifas),
+          { nombre: "precio", etiqueta: "Precio pactado", tipo: "monto", ayuda: "Puede ajustarse; se exige antes de finalizar." },
         ] satisfies Campo[])
       : []),
     CAMPO_INICIO(ahora),
@@ -179,17 +168,17 @@ export function camposSolicitud({
     { nombre: "origen", etiqueta: "Origen", tipo: "texto", requerido: true, max: 300 },
     { nombre: "destino", etiqueta: "Destino", tipo: "texto", max: 300, ayuda: "Se exige para iniciar." },
     { nombre: "motivo", etiqueta: "Motivo o descripción", tipo: "texto_largo", max: 500 },
-    campoRecurso("vehiculo_id", "Ambulancia", vehiculos, "Recursos (opcionales en la solicitud)"),
-    campoRecurso("conductor_id", "Conductor", conductores),
+    campoRecurso("vehiculo_id", "Ambulancia", { actividad: "ambulancias", tipo: "vehiculo" }, "Recursos (opcionales en la solicitud)"),
+    campoRecurso("conductor_id", "Conductor", { actividad: "ambulancias", tipo: "conductor" }),
     { nombre: "notas", etiqueta: "Observaciones", tipo: "texto_largo", max: 1000 },
     { nombre: "programar", etiqueta: "Confirmar como programado", tipo: "booleano", ayuda: "Si no, queda como solicitud." },
   ];
 }
 
-export function camposRecursos(vehiculos: readonly Opcion[], conductores: readonly Opcion[]): Campo[] {
+export function camposRecursos(contexto: ContextoRecursos = {}): Campo[] {
   return [
-    campoRecurso("vehiculo_id", "Ambulancia", vehiculos),
-    campoRecurso("conductor_id", "Conductor", conductores),
+    campoRecurso("vehiculo_id", "Ambulancia", { actividad: "ambulancias", tipo: "vehiculo", ...contexto }),
+    campoRecurso("conductor_id", "Conductor", { actividad: "ambulancias", tipo: "conductor", ...contexto }),
     { nombre: "motivo", etiqueta: "Motivo del cambio", tipo: "texto", max: 300, ayuda: "Opcional; se registra en el historial." },
   ];
 }

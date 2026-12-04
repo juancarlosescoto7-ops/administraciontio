@@ -12,7 +12,9 @@ describe("accesos rápidos", () => {
     expect(operador).toContain("/ambulancias/nuevo");
     expect(operador).not.toContain("/finanzas/gastos/nuevo");
 
-    expect(accesosRapidos("administrador")).toHaveLength(7);
+    expect(accesosRapidos("administrador")).toHaveLength(8);
+    expect(accesosRapidos("administrador")[0]).toMatchObject({ href: "/ambulancias/urgente", urgente: true });
+    expect(accesosRapidos("finanzas")[0].href).toBe("/finanzas/cobros/nuevo");
   });
 
   it("busca sin distinguir tildes ni mayúsculas y exige todas las palabras", () => {

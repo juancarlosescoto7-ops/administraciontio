@@ -76,6 +76,9 @@ try {
   await iniciarSesion(env.E2E_FINANZAS_CORREO, env.E2E_FINANZAS_CLAVE);
   await esperar("location.pathname === '/'");
   await ir("/finanzas/gastos/nuevo");
+  // Asistente: 1) qué se pagó; 3) se pagó una parte. Se repite el clic hasta que React hidrata.
+  await esperar("(() => { document.querySelector('input[name=tipo_gasto][value=proveedor]')?.click(); return Boolean(document.querySelector('#campo-concepto')); })()");
+  await esperar("(() => { document.querySelector('input[name=estado_pago][value=abono]')?.click(); return Boolean(document.querySelector('#campo-pago_monto')); })()");
   await llenar("#campo-concepto", `${MARCA} Diésel ${sufijo}`);
   await llenar("#campo-monto", "800");
   await llenar("#campo-categoria_id", await evaluar("document.querySelector('#campo-categoria_id').options[1].value"));

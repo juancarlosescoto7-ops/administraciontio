@@ -18,7 +18,7 @@ export default function PaginaPendientes({ searchParams }: PageProps<"/finanzas/
   return (
     <>
       <Encabezado
-        titulo="Pendientes"
+        titulo="Estados de cuenta"
         descripcion="Cuentas por cobrar a clientes, saldos a favor y cuentas por pagar a proveedores."
       />
       <Suspense fallback={<Cargando />}>

@@ -9,6 +9,7 @@ import type { AccesoRapido } from "@/lib/accesos";
 import { Icono, type NombreIcono } from "@/components/iconos";
 import { MarcaIcono, MarcaLogo } from "@/components/marca";
 import { PaletaComandos } from "@/components/paleta";
+import { SelectorSucursal, type DatosSucursal } from "@/components/sucursales/selector-sucursal";
 
 export type GrupoNavegacion = {
   /** Sin título: enlace suelto de primer nivel (Inicio). */
@@ -73,12 +74,14 @@ export function Navegacion({
   nombreUsuario,
   rolUsuario,
   correoUsuario,
+  sucursal,
 }: {
   grupos: GrupoNavegacion[];
   acciones: AccesoRapido[];
   nombreUsuario: string;
   rolUsuario: string;
   correoUsuario: string | null;
+  sucursal: DatosSucursal;
 }) {
   const pathname = usePathname();
   // El menú se abre para la ruta actual: al navegar queda cerrado sin efectos.
@@ -186,6 +189,10 @@ export function Navegacion({
         {/* En el inicio ya está el buscador general: aquí solo queda Ctrl+K. */}
         <div className={pathname === "/" ? "contents" : "px-3 pt-3 pb-1 xl:pt-0"}>
           <PaletaComandos grupos={grupos} acciones={acciones} conDisparador={pathname !== "/"} />
+        </div>
+
+        <div className="px-3 pt-2">
+          <SelectorSucursal datos={sucursal} />
         </div>
 
         <nav aria-label="Principal" className="flex flex-col gap-3 px-3 pt-2 pb-6">

@@ -24,6 +24,7 @@ import { Cargando, Encabezado, SinPermiso } from "@/components/encabezado";
 import { BuscarCliente, type ParametrosBusqueda } from "@/components/finanzas/filtros";
 import { Datos, Seccion } from "@/components/finanzas/resumen";
 import { FormularioAltaMembresia } from "@/components/membresias/formulario-alta";
+import { camposDescuentoAlta } from "@/lib/descuentos/definiciones";
 
 export default function PaginaNuevaMembresia({ searchParams }: PageProps<"/membresias/nueva">) {
   return (
@@ -115,6 +116,7 @@ async function Contenido({ searchParams }: { searchParams: ParametrosBusqueda })
             detalle: [b.identificacion, b.fecha_nacimiento ? `nac. ${formatearFecha(b.fecha_nacimiento)}` : null].filter(Boolean).join(" · ") || null,
           }))}
           administrador={puede("gestionarMembresia", usuario)}
+          descuentos={puede("otorgarDescuentos", usuario)}
           opciones={await opcionesLineas(supabase)}
         />
       )}
@@ -129,6 +131,7 @@ function Revision({
   hoy,
   beneficiarios,
   administrador,
+  descuentos,
   opciones,
 }: {
   clienteId: string;
@@ -137,6 +140,8 @@ function Revision({
   hoy: string;
   beneficiarios: { id: string; nombre: string; detalle: string | null }[];
   administrador: boolean;
+  /** El usuario puede pactar un descuento por cuota. */
+  descuentos: boolean;
   opciones: Awaited<ReturnType<typeof opcionesLineas>>;
 }) {
   const periodos = periodosDesde(inicio, 3);
@@ -180,6 +185,7 @@ function Revision({
             camposExistentes={campos.filter((campo) => campo.nombre.startsWith(PREFIJO_BENEFICIARIO))}
             camposNuevo={camposBeneficiarioNuevo()}
             camposCondiciones={condiciones}
+            camposDescuento={descuentos ? camposDescuentoAlta(true) : []}
             campoConfirmar={campos.find((campo) => campo.nombre === "confirmar")!}
             extra={
               <LineasGasto

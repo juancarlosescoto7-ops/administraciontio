@@ -5,9 +5,13 @@ import { esUuid } from "@/lib/catalogos/presentacion";
 import { decimal, decimalOpcional, opcional } from "@/lib/finanzas/montos";
 import { aFechaHoraLocal } from "@/lib/formato";
 import { camposKmSalida } from "@/lib/flota/definiciones";
+import { camposRevisionFallas, idsFallas } from "@/lib/flota/prevenciones";
+import { revisarFallas } from "@/lib/flota/revision";
 import { clave, fallo, procesar, SIN_CLAVE, texto, traducir } from "@/lib/operaciones";
 import { leerLineas, NOMBRE_CAMPO_LINEAS } from "@/lib/bonos/lineas";
 import { falloTrasServicio, registrarLineas } from "@/lib/bonos/servidor";
+import { camposDescuentoAlta } from "@/lib/descuentos/definiciones";
+import { descuentoDelAlta, pactarTrasAlta } from "@/lib/descuentos/servidor";
 import {
   camposCancelarTransporte,
   camposDuracionTransporte,
@@ -21,17 +25,16 @@ import {
 const INVALIDA = fallo("Operación no válida.");
 const ruta = (id: string) => `/transportes/${id}`;
 
-export async function registrarTransporte(
-  clienteId: string,
-  tarifaId: string | null,
-  anterior: EstadoFormulario,
-  formData: FormData,
-): Promise<EstadoFormulario> {
-  const campos = camposSolicitudTransporte({ vehiculos: [], conductores: [], ahora: aFechaHoraLocal(new Date()) });
+export async function registrarTransporte(clienteId: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const campos = [...camposSolicitudTransporte({ ahora: aFechaHoraLocal(new Date()) }), ...camposDescuentoAlta()];
   return procesar(anterior, formData, campos, "gestionarTransportes", async (datos, supabase) => {
     const idempotencia = clave(formData);
     if (!idempotencia) return SIN_CLAVE;
-    if (!esUuid(clienteId) || (tarifaId !== null && !esUuid(tarifaId))) return INVALIDA;
+    if (!esUuid(clienteId)) return INVALIDA;
+    const tarifaId = texto(datos.tarifa_id);
+    // El descuento se valida antes de guardar nada (y exige el permiso).
+    const alta = await descuentoDelAlta(datos, texto(datos.precio));
+    if ("error" in alta) return alta;
     // Bonos y gastos del viaje: se validan antes de guardar nada.
     const lectura = leerLineas(formData.get(NOMBRE_CAMPO_LINEAS));
     if (lectura.error !== undefined) return fallo(lectura.error);
@@ -50,6 +53,8 @@ export async function registrarTransporte(
       p_programar: datos.programar === true,
     });
     if (error) return traducir(error);
+    const errorDescuento = await pactarTrasAlta(supabase, "transporte", data, alta.descuento, "el viaje");
+    if (errorDescuento) return errorDescuento;
     const errorLineas = await registrarLineas(supabase, "transporte", data, lectura.lineas);
     if (errorLineas) return falloTrasServicio("el viaje", errorLineas);
     return { destino: `${ruta(data)}?guardado=1` };
@@ -66,7 +71,7 @@ export async function programarTransporte(id: string, anterior: EstadoFormulario
 }
 
 export async function asignarRecursosTransporte(id: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposRecursosTransporte([], []), "gestionarTransportes", async (datos, supabase) => {
+  return procesar(anterior, formData, camposRecursosTransporte(), "gestionarTransportes", async (datos, supabase) => {
     if (!esUuid(id)) return INVALIDA;
     const { error } = await supabase.rpc("asignar_recursos_transporte", {
       p_transporte_id: id,
@@ -128,9 +133,18 @@ export async function editarTransporte(
   });
 }
 
-export async function iniciarTransporte(id: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposKmSalida(null), "gestionarTransportes", async (datos, supabase) => {
+/** fallas: las pendientes del vehículo que se mostraron al iniciar (hay que confirmar su revisión). */
+export async function iniciarTransporte(
+  id: string,
+  fallas: string[],
+  anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
+  const campos = [...camposKmSalida(null), ...camposRevisionFallas(idsFallas(fallas)?.length ?? 0, true)];
+  return procesar(anterior, formData, campos, "gestionarTransportes", async (datos, supabase) => {
     if (!esUuid(id)) return INVALIDA;
+    const errorFallas = await revisarFallas(supabase, "transporte", id, fallas, datos);
+    if (errorFallas) return errorFallas;
     const { error } = await supabase.rpc("iniciar_transporte", {
       p_transporte_id: id,
       p_km_salida: Number(datos.km_salida),

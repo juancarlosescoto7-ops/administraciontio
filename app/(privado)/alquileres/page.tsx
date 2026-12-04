@@ -13,6 +13,9 @@ import { InsigniaFinanciera } from "@/components/ambulancias/insignias";
 import { FormularioFiltros, leerFiltros, type ParametrosBusqueda } from "@/components/finanzas/filtros";
 import { Tabla } from "@/components/finanzas/tabla";
 import { InsigniaEstado } from "@/components/operaciones";
+import { EnlaceSiguientePaso } from "@/components/agenda-rapida";
+
+const SIGUIENTE_PASO: Partial<Record<string, string>> = { reservado: "Entregar", entregado: "Recibir devolución" };
 
 export default function PaginaAlquileres({ searchParams }: PageProps<"/alquileres">) {
   return (
@@ -82,6 +85,7 @@ async function Listado({ searchParams }: { searchParams: ParametrosBusqueda }) {
               etiqueta: "Estado",
               celda: (f) => <InsigniaEstado estado={f.estado} etiquetas={ETIQUETAS_ESTADO_ALQUILER} finales={["devuelto", "cancelado"]} />,
             },
+            { clave: "siguiente", etiqueta: "Siguiente paso", celda: (f) => <EnlaceSiguientePaso href={`/alquileres/${f.id}`} texto={(f.estado && SIGUIENTE_PASO[f.estado]) ?? null} /> },
             { clave: "precio", etiqueta: "Precio", numerica: true, celda: (f) => formatearMoneda(f.importe_total) },
             { clave: "pendiente", etiqueta: "Saldo pendiente", numerica: true, celda: (f) => formatearMoneda(f.pendiente) },
             { clave: "financiero", etiqueta: "Cobro", celda: (f) => <InsigniaFinanciera estado={f.estado_financiero} /> },

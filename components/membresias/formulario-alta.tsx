@@ -26,6 +26,7 @@ export function FormularioAltaMembresia({
   camposExistentes,
   camposNuevo,
   camposCondiciones,
+  camposDescuento = [],
   campoConfirmar,
   extra,
 }: {
@@ -40,6 +41,8 @@ export function FormularioAltaMembresia({
   camposNuevo: readonly Campo[];
   /** Condiciones particulares (solo administrador); vacío para el resto. */
   camposCondiciones: readonly Campo[];
+  /** Descuento por cuota (solo quien puede otorgar descuentos); vacío para el resto. */
+  camposDescuento?: readonly Campo[];
   campoConfirmar: Campo;
   /** Bonos y gastos de la venta (se registran junto con la membresía). */
   extra?: ReactNode;
@@ -180,6 +183,18 @@ export function FormularioAltaMembresia({
               </div>
             </dialog>
           </div>
+        )}
+
+        {camposDescuento.length > 0 && (
+          <fieldset className="flex flex-col gap-3 border-t border-borde pt-5" data-descuento-membresia>
+            <legend className="mb-1 font-semibold">Descuento por cuota (opcional)</legend>
+            <p className="text-sm texto-tenue">
+              Se aplica a cada cuota que se emita, también a las que se generan al confirmar. Déjelo vacío si no hay descuento.
+            </p>
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+              {camposDescuento.map((c) => campo({ ...c, seccion: undefined }))}
+            </div>
+          </fieldset>
         )}
 
         <div className="border-t border-borde pt-5">{campo(campoConfirmar)}</div>

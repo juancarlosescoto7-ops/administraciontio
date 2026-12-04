@@ -54,6 +54,12 @@ const iniciarConKm = async (titulo) => {
   return km;
 };
 const visible = (selector) => esperar(`document.querySelector(${JSON.stringify(selector)})?.checkVisibility()`);
+// Vehículo o conductor: tarjeta con su disponibilidad (espera a que esté libre y la marca).
+const elegir = async (idCampo, valor) => {
+  const selector = `#${idCampo} input[value="${valor}"]`;
+  await esperar(`(() => { const r = document.querySelector(${JSON.stringify(selector)}); return Boolean(r && !r.disabled); })()`);
+  await marcar(selector);
+};
 const faltan = async (...fragmentos) => {
   const actual = await texto();
   return fragmentos.filter((f) => !actual.includes(f));
@@ -87,8 +93,8 @@ try {
   await llenar("#campo-inicio", `${manana}T08:00`);
   await llenar("#campo-origen", `${MARCA} Colonia Kennedy`);
   await llenar("#campo-destino", "Hospital Escuela");
-  await llenar("#campo-vehiculo_id", ambulancia);
-  await llenar("#campo-conductor_id", conductor);
+  await elegir("campo-vehiculo_id", ambulancia);
+  await elegir("campo-conductor_id", conductor);
   await marcar("#campo-programar");
   await pulsar("Registrar solicitud");
   comprobar("solicitud cubierta registrada y programada",
@@ -112,9 +118,8 @@ try {
 
   // 2. Operador: particular urgente sin recursos, con tarifa y anticipo
   await ir(`/ambulancias/nuevo?cliente=${cliente}&tipo=particular`);
-  await visible("select[name=tarifa]");
-  await llenar("select[name=tarifa]", tarifa);
-  await pulsar("Proponer");
+  await visible("#campo-tarifa_id");
+  await llenar("#campo-tarifa_id", tarifa);
   // El contenido llega por streaming oculto: se espera a que sea visible.
   comprobar("la tarifa propone el precio y avisa del saldo a favor",
     (await esperar("document.querySelector('#campo-precio')?.checkVisibility() && document.querySelector('#campo-precio').value === '1200.00'")) &&
@@ -135,8 +140,8 @@ try {
   await pulsar("Guardar datos");
   await esperar("document.body.innerText.includes('Datos actualizados')", 20000);
   await abrir("Asignar ambulancia y conductor");
-  await llenar("#campo-recursos-vehiculo_id", ambulancia);
-  await llenar("#campo-recursos-conductor_id", conductor);
+  await elegir("campo-recursos-vehiculo_id", ambulancia);
+  await elegir("campo-recursos-conductor_id", conductor);
   await pulsar("Guardar recursos");
   comprobar("asignar recursos después de registrar",
     (await esperar("document.body.innerText.includes('Recursos actualizados')", 20000)) && (await texto()).includes(codigo));

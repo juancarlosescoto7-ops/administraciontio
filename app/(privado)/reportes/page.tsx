@@ -6,6 +6,7 @@ import { primerValor } from "@/lib/catalogos/presentacion";
 import { hoyEnTegucigalpa } from "@/lib/formato";
 import { leerVista, rutaReporte, VISTAS, type Vista } from "@/lib/reportes/definiciones";
 import { describirPeriodo, PERIODOS, resolverPeriodo, type Periodo } from "@/lib/reportes/periodo";
+import { alcanceSucursal } from "@/lib/sucursales/alcance";
 import { Cargando, Encabezado, SinPermiso } from "@/components/encabezado";
 import type { ParametrosBusqueda } from "@/components/finanzas/filtros";
 import {
@@ -53,10 +54,19 @@ async function Contenido({ searchParams }: { searchParams: ParametrosBusqueda })
     cuenta: primerValor(parametros.cuenta),
   };
 
+  const alcance = await alcanceSucursal(usuario);
+
   return (
     <>
       {/* Los estados financieros incluyen la depreciación de los meses cumplidos. */}
       <ActualizarDepreciacionesAlAbrir />
+      <p className="mb-4 text-sm">
+        <span className="texto-tenue">Sucursal: </span>
+        <span className="font-semibold">{alcance.nombre}</span>
+        {!usuario.sucursal && (
+          <span className="texto-tenue"> · Cámbiela en el selector «Sucursal» del menú lateral.</span>
+        )}
+      </p>
       <Pestanas vista={vista} periodo={periodo} />
       {vista !== "cobrar" && vista !== "pagar" && <SelectorPeriodo vista={vista} periodo={periodo} />}
       {periodo.aviso && (

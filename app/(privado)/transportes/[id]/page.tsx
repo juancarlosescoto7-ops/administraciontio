@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { puede } from "@/lib/auth/roles";
 import { requerirUsuario } from "@/lib/auth/sesion";
-import type { Opcion } from "@/lib/catalogos/definiciones";
 import { camposKmSalida, formatearKm } from "@/lib/flota/definiciones";
 import { esUuid } from "@/lib/catalogos/presentacion";
 import {
@@ -27,10 +26,14 @@ import {
   camposReprogramarTransporte,
   ETIQUETAS_ESTADO_TRANSPORTE,
 } from "@/lib/transportes/definiciones";
+import { rutaNuevoCobro } from "@/lib/finanzas/enlaces";
+import { AvanceServicio } from "@/components/avance-servicio";
 import { formatearFechaHora, formatearMoneda } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/tipos-bd";
 import { ResultadoServicio } from "@/components/bonos/resultado-servicio";
+import { DescuentoPactado, DescuentosCargo, MENSAJES_DESCUENTO } from "@/components/descuentos/descuentos";
+import { precioNeto, textoDescuento } from "@/lib/descuentos/definiciones";
 import { Cargando, Encabezado } from "@/components/encabezado";
 import { InsigniaFinanciera } from "@/components/ambulancias/insignias";
 import type { ParametrosBusqueda } from "@/components/finanzas/filtros";
@@ -38,6 +41,9 @@ import { AvisoOperacion, FormularioOperacion } from "@/components/finanzas/opera
 import { PreguntaSaldoAFavor } from "@/components/finanzas/pregunta-saldo";
 import { Datos, ResumenImportes, Seccion } from "@/components/finanzas/resumen";
 import { BotonAccion, Desplegable, Historial, InsigniaEstado, ListaAvisos } from "@/components/operaciones";
+import { camposRevisionFallas } from "@/lib/flota/prevenciones";
+import { fallasPendientes } from "@/lib/flota/revision";
+import { AvisoFallas } from "@/components/flota/fallas-vehiculo";
 
 export default function PaginaTransporte({ params, searchParams }: PageProps<"/transportes/[id]">) {
   return (
@@ -59,30 +65,24 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
 
   const finPrevisto = new Date(new Date(t.inicio_previsto).getTime() + t.minutos_estimados * 60000).toISOString();
   const sinIniciar = t.estado === "solicitado" || t.estado === "programado";
-  const [{ data: saldo }, { data: recursos }, { data: avisos }, { data: historial }, { data: km }, { data: kmEsperado }] = await Promise.all([
+  const [{ data: saldo }, { data: avisos }, { data: historial }, { data: km }, { data: kmEsperado }, fallas] = await Promise.all([
     supabase.from("saldos_clientes").select("saldo_a_favor").eq("cliente_id", t.cliente_id).maybeSingle(),
-    supabase.rpc("disponibilidad_recursos", {
-      p_actividad: "transportes",
-      p_inicio: t.inicio_previsto,
-      p_fin: finPrevisto,
-      p_origen_tipo: "transporte",
-      p_origen_id: id,
-    }),
     supabase.rpc("avisos_operacion", { p_origen_tipo: "transporte", p_origen_id: id }),
     supabase.rpc("historial_operacion", { p_entidad: "transportes", p_registro_id: id }),
-    supabase.from("transportes").select("km_salida, km_llegada, motivo_descuadre_km").eq("id", id).maybeSingle(),
+    supabase.from("transportes").select("km_salida, km_llegada, motivo_descuadre_km, descuento_tipo, descuento_valor, descuento_motivo").eq("id", id).maybeSingle(),
     // Lectura esperada al salir: la última llegada registrada del vehículo.
     sinIniciar && t.vehiculo_id
       ? supabase.rpc("kilometraje_vehiculo", { p_vehiculo_id: t.vehiculo_id })
       : Promise.resolve({ data: null }),
+    // Fallas reportadas del vehículo: el conductor las revisa antes de salir.
+    fallasPendientes(supabase, sinIniciar ? t.vehiculo_id : null),
   ]);
 
   const acciones = accionesTransporte(t.estado, usuario);
+  // Precio que se cobrará: el pactado menos el descuento pactado, si hay.
+  const neto = precioNeto(t.precio_pactado, km?.descuento_tipo, km?.descuento_valor);
+  const conDescuento = Boolean(km?.descuento_tipo) && t.precio_pactado !== null;
   const aFavor = Number(saldo?.saldo_a_favor ?? 0);
-  const opciones = (tipo: string): Opcion[] =>
-    (recursos ?? [])
-      .filter((r) => r.recurso_tipo === tipo)
-      .map((r) => ({ valor: r.recurso_id, etiqueta: r.disponible ? r.nombre : `${r.nombre} (ocupado: ${r.detalle})` }));
   const finEstimado = t.inicio_real
     ? new Date(new Date(t.inicio_real).getTime() + t.minutos_estimados * 60000).toISOString()
     : finPrevisto;
@@ -118,30 +118,71 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           completado: "Servicio completado.",
           aplicado: "Saldo a favor aplicado.",
           cancelado: "Servicio cancelado.",
+          ...MENSAJES_DESCUENTO,
         }}
       />
       <ListaAvisos avisos={avisos} />
+      <AvisoFallas fallas={fallas} vehiculo={t.vehiculo_nombre} conConductor />
 
-      {(acciones.iniciar || acciones.programar) && (
-        <div className="mb-6 flex flex-wrap gap-3">
-          {acciones.iniciar && (
-            <Desplegable titulo="Iniciar servicio">
-              <p className="mb-4 text-sm texto-tenue">
-                Registre el kilometraje del vehículo al salir. Debe coincidir con su última llegada; si no, indique el motivo.
-              </p>
-              <FormularioOperacion
-                campos={camposKmSalida(kmEsperado ?? null)}
-                accion={iniciarTransporte.bind(null, id)}
-                textoEnviar="Confirmar inicio"
-                registro={{ km_salida: kmEsperado ?? null, motivo_descuadre_km: null }}
-                prefijo="iniciar-"
-                tono="exito"
-              />
-            </Desplegable>
-          )}
-          {acciones.programar && <BotonAccion accion={programarTransporte.bind(null, id)} texto="Programar" />}
-        </div>
-      )}
+      <AvanceServicio
+        pasos={(["solicitado", "programado", "en_curso", "completado"] as const).map((clave) => ({ clave, etiqueta: ETIQUETAS_ESTADO_TRANSPORTE[clave] }))}
+        estado={t.estado}
+        cancelado={t.estado === "cancelado"}
+        siguiente={
+          acciones.finalizar
+            ? "finalizar el servicio"
+            : acciones.iniciar
+              ? t.estado === "solicitado"
+                ? "programar o iniciar el servicio"
+                : "iniciar el servicio"
+              : null
+        }
+        descripcion={
+          acciones.finalizar
+            ? `Genera un cargo de ${formatearMoneda(t.precio_pactado)} al cliente${
+                conDescuento ? ` con un descuento de ${textoDescuento(km?.descuento_tipo, km?.descuento_valor)} (a pagar: ${formatearMoneda(neto)})` : ""
+              } y libera el vehículo y el conductor.${
+                aFavor > 0 ? ` Puede aplicar hasta ${formatearMoneda(Math.min(aFavor, Number(neto ?? 0)))} de su saldo a favor.` : ""
+              }`
+            : acciones.iniciar && (!t.vehiculo_id || !t.conductor_id)
+              ? "Para iniciar hay que asignar vehículo y conductor (sección «Horario y asignación»)."
+              : acciones.iniciar
+                ? "Al salir el vehículo, registre el kilometraje de salida."
+                : null
+        }
+      >
+        {acciones.finalizar ? (
+          <FormularioOperacion
+            campos={camposFinalizarTransporte(aFavor > 0, km?.km_salida ?? null)}
+            accion={finalizarTransporte.bind(null, id, aFavor > 0)}
+            textoEnviar="Finalizar servicio"
+            tono="exito"
+            prefijo="finalizar-"
+          />
+        ) : (
+          (acciones.iniciar || acciones.programar) && (
+            <div className="flex flex-wrap items-start gap-3">
+              {acciones.iniciar && (
+                <Desplegable titulo="Iniciar servicio">
+                  <p className="mb-4 text-sm texto-tenue">
+                    Registre el kilometraje del vehículo al salir. Debe coincidir con su última llegada; si no, indique el motivo.
+                  </p>
+                  <AvisoFallas fallas={fallas} conConductor compacta />
+                  <FormularioOperacion
+                    campos={[...camposKmSalida(kmEsperado ?? null), ...camposRevisionFallas(fallas.length, true)]}
+                    accion={iniciarTransporte.bind(null, id, fallas.map((f) => f.id))}
+                    textoEnviar="Confirmar inicio"
+                    registro={{ km_salida: kmEsperado ?? null, motivo_descuadre_km: null }}
+                    prefijo="iniciar-"
+                    tono="exito"
+                  />
+                </Desplegable>
+              )}
+              {acciones.programar && <BotonAccion accion={programarTransporte.bind(null, id)} texto="Programar" />}
+            </div>
+          )
+        )}
+      </AvanceServicio>
 
       <Seccion titulo="Datos del servicio">
         <Datos
@@ -192,7 +233,10 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
               Se comprueba en la base que no tengan otro alquiler, traslado o transporte en ese horario. Deje vacío para quitar la asignación.
             </p>
             <FormularioOperacion
-              campos={camposRecursosTransporte(opciones("vehiculo"), opciones("conductor"))}
+              campos={camposRecursosTransporte({
+                intervalo: { inicio: t.inicio_previsto, fin: finPrevisto },
+                origen: { tipo: "transporte", id },
+              })}
               accion={asignarRecursosTransporte.bind(null, id)}
               textoEnviar="Guardar recursos"
               registro={{ vehiculo_id: t.vehiculo_id, conductor_id: t.conductor_id, motivo: null }}
@@ -240,7 +284,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
             </Link>
           )}
           {puede("registrarCobro", usuario) && t.estado !== "cancelado" && (
-            <Link href={`/finanzas/cobros/nuevo?cliente=${t.cliente_id}`} className="boton boton-secundario">
+            <Link href={rutaNuevoCobro(t.cliente_id, { volver: `/transportes/${id}`, monto: Number(t.pendiente ?? 0) > 0 ? t.pendiente : null })} className="boton boton-secundario">
               {t.cargo_id ? "Registrar cobro" : "Registrar anticipo"}
             </Link>
           )}
@@ -259,33 +303,39 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         )}
       </Seccion>
 
+      {t.cargo_id ? (
+        <DescuentosCargo
+          cargoId={t.cargo_id}
+          montoCargo={t.precio_pactado}
+          pendiente={t.pendiente}
+          vigente={t.cargo_estado === "vigente"}
+          usuario={usuario}
+          volver={`/transportes/${id}`}
+          abierta={parametros.descuento === "1" || parametros.descuento_reversado === "1"}
+        />
+      ) : (
+        t.estado !== "cancelado" &&
+        km && (
+          <DescuentoPactado
+            servicio="transporte"
+            id={id}
+            actual={km}
+            precio={t.precio_pactado}
+            usuario={usuario}
+            volver={`/transportes/${id}`}
+          />
+        )
+      )}
+
       <ResultadoServicio
         tipo="transporte"
         id={id}
         rol={usuario}
         conductorId={t.conductor_id}
-        estimado={t.estado === "cancelado" ? null : { monto: t.precio_pactado, nota: t.precio_pactado === null ? "Sin precio pactado todavía." : "Precio pactado: se convierte en cargo al completar el viaje." }}
+        estimado={t.estado === "cancelado" ? null : { monto: neto, nota: t.precio_pactado === null ? "Sin precio pactado todavía." : `Precio pactado${conDescuento ? " menos el descuento pactado" : ""}: se convierte en cargo al completar el viaje.` }}
         abierta={parametros.gastos === "1"}
         recomendacion={parametros.completado === "1" ? { titulo: "Viaje completado: resultado del servicio", parametro: "completado" } : null}
       />
-
-      {acciones.finalizar && (
-        <Seccion titulo="Finalizar">
-          <div className="tarjeta p-4 sm:p-6">
-            <p className="mb-4 text-sm">
-              Genera un cargo de {formatearMoneda(t.precio_pactado)} al cliente y libera el vehículo y el conductor.
-              {aFavor > 0 && ` Puede aplicar hasta ${formatearMoneda(Math.min(aFavor, Number(t.precio_pactado ?? 0)))} de su saldo a favor.`}
-            </p>
-            <FormularioOperacion
-              campos={camposFinalizarTransporte(aFavor > 0, km?.km_salida ?? null)}
-              accion={finalizarTransporte.bind(null, id, aFavor > 0)}
-              textoEnviar="Finalizar servicio"
-              tono="exito"
-              prefijo="finalizar-"
-            />
-          </div>
-        </Seccion>
-      )}
 
       {(acciones.editar || acciones.cancelar) && (
         <Seccion titulo="Cambios">
@@ -323,6 +373,7 @@ const ACCIONES: Record<string, string> = {
   reprogramar_transporte: "Reprogramado",
   ajustar_duracion: "Duración ajustada",
   editar_transporte: "Datos editados",
+  revisar_prevenciones: "Fallas reportadas revisadas",
   iniciar_transporte: "Iniciado",
   finalizar_transporte: "Completado",
   cancelar_transporte: "Cancelado",

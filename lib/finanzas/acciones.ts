@@ -15,6 +15,7 @@ import {
   camposPagoGasto,
   camposTransferencia,
 } from "./definiciones";
+import { esRetornoCobro } from "./enlaces";
 import { aCentavos, decimal, opcional } from "./montos";
 import { esTipoServicio, SERVICIOS_GASTO } from "./servicios";
 
@@ -37,11 +38,32 @@ export async function registrarCobro(
   anterior: EstadoFormulario,
   formData: FormData,
 ): Promise<EstadoFormulario> {
+  return cobrar(clienteId, null, anterior, formData);
+}
+
+/** Cobro iniciado desde un servicio o un cliente: al guardar vuelve a esa pantalla. */
+export async function registrarCobroYVolver(
+  clienteId: string,
+  volver: string,
+  anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
+  return cobrar(clienteId, volver, anterior, formData);
+}
+
+async function cobrar(
+  clienteId: string,
+  volver: string | null,
+  anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
   const campos = camposCobro([], hoyEnTegucigalpa());
 
   return procesar(anterior, formData, campos, "registrarCobro", async (datos, supabase) => {
     const idempotencia = clave(formData);
     if (!idempotencia || !esUuid(clienteId)) return SIN_CLAVE;
+    // El destino llega enlazado desde el cliente: solo rutas de detalle conocidas.
+    if (volver !== null && !esRetornoCobro(volver)) return fallo("Operación no válida.");
 
     const { data, error } = await supabase.rpc("registrar_cobro_automatico", {
       p_idempotencia: idempotencia,
@@ -54,7 +76,7 @@ export async function registrarCobro(
     });
     if (error) return traducir(error);
     await actualizarMembresiasDe(supabase, clienteId);
-    return { destino: `/finanzas/cobros/${data}?guardado=1` };
+    return { destino: volver ? `${volver}?cobro=${data}` : `/finanzas/cobros/${data}?guardado=1` };
   });
 }
 

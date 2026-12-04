@@ -7,9 +7,10 @@ import { esUuid } from "@/lib/catalogos/presentacion";
 import { formatearFechaHora } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/tipos-bd";
-import { actualizarUsuario } from "@/lib/usuarios/acciones";
+import { actualizarUsuario, eliminarUsuario } from "@/lib/usuarios/acciones";
 import { Cargando, Encabezado, InsigniaEstado, SinPermiso } from "@/components/encabezado";
 import { Notificacion } from "@/components/notificacion";
+import { EliminarUsuario } from "@/components/usuarios/eliminar-usuario";
 import { FormularioUsuario } from "@/components/usuarios/formulario-usuario";
 
 function resumirCambio(antes: Json | null, despues: Json | null): string {
@@ -103,6 +104,20 @@ async function ContenidoUsuario({ params, searchParams }: Pick<PropsUsuario, "pa
           }}
         />
       </div>
+
+      {usuario.esDesarrollador && perfil.id !== usuario.id && !perfil.es_desarrollador && (
+        <section aria-labelledby="titulo-eliminar" className="tarjeta mt-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 id="titulo-eliminar" className="font-semibold">
+              Eliminar usuario
+            </h2>
+            <p className="text-sm texto-tenue">
+              Solo si nunca registró operaciones ni cambios. Si ya los tiene, desactívelo arriba.
+            </p>
+          </div>
+          <EliminarUsuario accion={eliminarUsuario.bind(null, perfil.id)} nombre={perfil.nombre} />
+        </section>
+      )}
 
       <section aria-labelledby="titulo-bitacora" className="mt-8">
         <h2 id="titulo-bitacora" className="mb-3 text-lg font-semibold">

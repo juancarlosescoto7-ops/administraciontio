@@ -1,6 +1,7 @@
 import { establecerVencimiento } from "@/lib/membresias/acciones";
 import { camposVencimiento } from "@/lib/membresias/vigencia";
 import Link from "next/link";
+import { rutaNuevoCobro } from "@/lib/finanzas/enlaces";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { puede } from "@/lib/auth/roles";
@@ -25,6 +26,8 @@ import { formatearFecha, formatearFechaHora, formatearMoneda, hoyEnTegucigalpa }
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/tipos-bd";
 import { ResultadoServicio } from "@/components/bonos/resultado-servicio";
+import { DescuentoPactado, MENSAJES_DESCUENTO } from "@/components/descuentos/descuentos";
+import { precioNeto, textoDescuento } from "@/lib/descuentos/definiciones";
 import { Cargando, Encabezado, EstadoVacio } from "@/components/encabezado";
 import type { ParametrosBusqueda } from "@/components/finanzas/filtros";
 import { AvisoOperacion, FormularioOperacion } from "@/components/finanzas/operaciones";
@@ -54,7 +57,11 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
   const { data: membresia } = await supabase.from("saldos_membresias").select("*").eq("id", id).maybeSingle();
   if (!membresia || !membresia.cliente_id) notFound();
 
-  const { data: vigencia, error: errorVigencia } = await supabase.from("membresias").select("fecha_fin").eq("id", id).single();
+  const { data: vigencia, error: errorVigencia } = await supabase
+    .from("membresias")
+    .select("fecha_fin, descuento_tipo, descuento_valor, descuento_motivo")
+    .eq("id", id)
+    .single();
   if (errorVigencia) throw new Error("No se pudo consultar la vigencia.");
   const hoy = hoyEnTegucigalpa();
   const vencida = membresia.estado !== "cancelada" && !!vigencia.fecha_fin && vigencia.fecha_fin < hoy;
@@ -91,6 +98,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
   const vinculadosIds = new Set(vigentes.map((v) => v.beneficiario_id));
   const opcionesAgregar = (activos ?? []).filter((b) => !vinculadosIds.has(b.id)).map((b) => ({ valor: b.id, etiqueta: b.nombre }));
   const filasPeriodos = (periodos ?? []).map((p) => ({ ...p, id: p.id! }));
+  const hayDescuentosCuotas = filasPeriodos.some((p) => Number(p.descontado ?? 0) > 0);
   // El saldo a favor se propone para la cuota pendiente más antigua (los períodos vienen del más reciente).
   const cuotaPendiente = filasPeriodos.findLast((p) => p.cargo_id && p.cargo_estado === "vigente" && Number(p.pendiente) > 0);
 
@@ -121,8 +129,45 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           baja: "Beneficiario dado de baja.",
           cancelada: "Membresía cancelada.",
           aplicado: "Saldo a favor aplicado.",
+          ...MENSAJES_DESCUENTO,
         }}
       />
+
+      {parametros.guardado === "1" && !cancelada && (
+        <section aria-labelledby="titulo-que-sigue" className="tarjeta mb-6 flex flex-col gap-3 p-4 sm:p-6">
+          <h2 id="titulo-que-sigue" className="font-semibold">
+            Membresía registrada. ¿Qué sigue?
+          </h2>
+          <ol className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            {puede("registrarCobro", usuario) && (
+              <li>
+                <Link
+                  href={rutaNuevoCobro(membresia.cliente_id, {
+                    volver: ruta,
+                    monto: Number(membresia.pendiente ?? 0) > 0 ? membresia.pendiente : null,
+                  })}
+                  className="boton boton-primario"
+                >
+                  {Number(membresia.pendiente ?? 0) > 0
+                    ? `1. Cobrar la primera cuota (${formatearMoneda(membresia.pendiente)})`
+                    : "1. Registrar un pago anticipado"}
+                </Link>
+              </li>
+            )}
+            <li>
+              <Link href={`${ruta}/contrato`} className="boton boton-secundario">
+                2. Imprimir el contrato
+              </Link>
+            </li>
+            <li>
+              <Link href={`${ruta}/plan-pagos`} className="boton boton-secundario">
+                3. Imprimir el plan de pagos
+              </Link>
+            </li>
+          </ol>
+          <p className="text-sm texto-tenue">También puede registrar bonos o gastos de esta venta en «Resultado del servicio».</p>
+        </section>
+      )}
 
       {!vencida && membresia.estado === "suspendida" && (
         <p role="status" className="aviso aviso-advertencia mb-4">
@@ -144,7 +189,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
       <p className="mb-6 flex flex-wrap gap-2">
         {/* También sin deuda: un pago anticipado queda como saldo a favor. */}
         {puede("registrarCobro", usuario) && (
-          <Link href={`/finanzas/cobros/nuevo?cliente=${membresia.cliente_id}`} className="boton boton-primario">
+          <Link href={rutaNuevoCobro(membresia.cliente_id, { volver: ruta, monto: Number(membresia.pendiente ?? 0) > 0 ? membresia.pendiente : null })} className="boton boton-primario">
             Registrar cobro
           </Link>
         )}
@@ -190,6 +235,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         <Datos
           filas={[
             ["Precio mensual", formatearMoneda(membresia.precio_pactado)],
+            ["Descuento por cuota", textoDescuento(vigencia.descuento_tipo, vigencia.descuento_valor)],
             ["Traslados por mes", String(membresia.cupo_pactado)],
             ["Modalidad del cupo", membresia.modalidad_cupo ? ETIQUETAS_MODALIDAD[membresia.modalidad_cupo] : null],
             ["Días de gracia", String(membresia.dias_gracia)],
@@ -216,6 +262,17 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           </Desplegable>
         )}
       </Seccion>
+
+      {!cancelada && (
+        <DescuentoPactado
+          servicio="membresia"
+          id={id}
+          actual={vigencia}
+          precio={membresia.precio_pactado}
+          usuario={usuario}
+          volver={`/membresias/${id}`}
+        />
+      )}
 
       <Seccion titulo="Beneficiarios" abierta={Boolean(vinculoBaja)}>
         <Tabla
@@ -337,6 +394,9 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
             { clave: "precio", etiqueta: "Cuota", numerica: true, celda: (p) => formatearMoneda(p.precio) },
             { clave: "cupo", etiqueta: "Traslados", numerica: true, celda: (p) => p.cupo_asignado },
             { clave: "limite", etiqueta: "Límite de pago", celda: (p) => formatearFecha(p.limite_pago) },
+            ...(hayDescuentosCuotas
+              ? [{ clave: "descontado", etiqueta: "Descuento", numerica: true, celda: (p: (typeof filasPeriodos)[number]) => formatearMoneda(p.descontado) }]
+              : []),
             { clave: "aplicado", etiqueta: "Pagado", numerica: true, celda: (p) => formatearMoneda(p.aplicado) },
             { clave: "pendiente", etiqueta: "Pendiente", numerica: true, celda: (p) => formatearMoneda(p.pendiente) },
             {
@@ -347,6 +407,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
           ]}
           totales={{
             precio: formatearMoneda(sumarMontos(filasPeriodos.filter((p) => p.cargo_estado !== "anulado").map((p) => p.precio))),
+            descontado: formatearMoneda(sumarMontos(filasPeriodos.map((p) => p.descontado))),
             aplicado: formatearMoneda(sumarMontos(filasPeriodos.map((p) => p.aplicado))),
             pendiente: formatearMoneda(sumarMontos(filasPeriodos.map((p) => p.pendiente))),
           }}
@@ -357,7 +418,7 @@ async function Contenido({ params, searchParams }: { params: Promise<{ id: strin
         tipo="membresia"
         id={id}
         rol={usuario}
-        estimado={cancelada ? null : { monto: membresia.precio_pactado, nota: "Aún sin cuotas emitidas: se muestra la cuota mensual pactada." }}
+        estimado={cancelada ? null : { monto: precioNeto(membresia.precio_pactado, vigencia.descuento_tipo, vigencia.descuento_valor), nota: "Aún sin cuotas emitidas: se muestra la cuota mensual pactada (menos su descuento, si tiene)." }}
         abierta={parametros.gastos === "1"}
         recomendacion={parametros.guardado === "1" ? { titulo: "Membresía vendida: resultado de la venta", parametro: "guardado" } : null}
       />

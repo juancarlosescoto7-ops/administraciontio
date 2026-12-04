@@ -132,10 +132,10 @@ export async function ReporteResumen({ periodo }: Props) {
       <Titulo>Resultado de {texto}</Titulo>
       <ResumenImportes
         importes={[
-          { etiqueta: "Ingresos reconocidos", valor: data.ingresos, ayuda: "Cargos devengados; las anulaciones restan." },
-          { etiqueta: "Gastos reconocidos", valor: data.gastos, ayuda: "Gastos registrados; los pagos no cuentan." },
+          { etiqueta: "Ingresos del período", valor: data.ingresos, ayuda: "Servicios y cuotas cobrables (no es lo cobrado); las anulaciones restan." },
+          { etiqueta: "Gastos del período", valor: data.gastos, ayuda: "Gastos registrados, pagados o no." },
           {
-            etiqueta: "Resultado operativo básico",
+            etiqueta: "Resultado (ganancia o pérdida)",
             valor: data.resultado,
             ayuda: "Ingresos − gastos. Informe gerencial; no es utilidad fiscal.",
             destacado: true,
@@ -244,7 +244,8 @@ export async function ReporteIngresos({ periodo, parametros }: Props) {
     <div data-reporte="ingresos">
       <Titulo>Ingresos de {describirPeriodo(periodo)}</Titulo>
       <Nota>
-        Ingresos reconocidos por cargos (servicios, mensualidades y cargos manuales). Una anulación resta en la fecha en que se anuló.
+        Ingresos reconocidos por cargos (servicios, mensualidades y cargos manuales). Los descuentos concedidos restan en su fecha y
+        una anulación resta en la fecha en que se anuló.
         No incluye cobros, anticipos ni transferencias.
       </Nota>
       <FiltroActividad vista="ingresos" periodo={periodo} actividad={actividad} />
@@ -392,7 +393,7 @@ export async function ReportePorCobrar({ periodo, hoy, parametros }: Props) {
   const supabase = await createClient();
   let consulta = supabase
     .from("saldos_cargos")
-    .select("id, cliente_nombre, concepto, actividad, monto, aplicado, pendiente, vencimiento, estado")
+    .select("id, cliente_nombre, concepto, actividad, monto, aplicado, descontado, pendiente, vencimiento, estado")
     .eq("estado", "vigente")
     .order("vencimiento", { ascending: true, nullsFirst: false })
     .order("fecha", { ascending: true })
@@ -408,6 +409,7 @@ export async function ReportePorCobrar({ periodo, hoy, parametros }: Props) {
   const completo = (cargos.data?.length ?? 0) <= LIMITE_REPORTE;
   const filas = (cargos.data ?? []).slice(0, LIMITE_REPORTE).map((f) => ({ ...f, id: f.id! }));
   const clientes = (aFavor.data ?? []).map((f) => ({ ...f, id: f.cliente_id! }));
+  const conDescuentos = filas.some((f) => Number(f.descontado ?? 0) > 0);
 
   return (
     <div data-reporte="cobrar">
@@ -429,6 +431,9 @@ export async function ReportePorCobrar({ periodo, hoy, parametros }: Props) {
           { clave: "cliente", etiqueta: "Cliente", celda: (f) => f.cliente_nombre ?? "—" },
           { clave: "concepto", etiqueta: "Concepto", celda: (f) => f.concepto },
           { clave: "monto", etiqueta: "Original", numerica: true, celda: (f) => formatearMoneda(f.monto) },
+          ...(conDescuentos
+            ? [{ clave: "descontado", etiqueta: "Descuento", numerica: true, celda: (f: { descontado: number | null }) => formatearMoneda(f.descontado) }]
+            : []),
           { clave: "aplicado", etiqueta: "Pagado", numerica: true, celda: (f) => formatearMoneda(f.aplicado) },
           { clave: "pendiente", etiqueta: "Pendiente", numerica: true, celda: (f) => formatearMoneda(f.pendiente) },
           { clave: "vencimiento", etiqueta: "Vencimiento", celda: (f) => formatearFecha(f.vencimiento) },
@@ -447,6 +452,7 @@ export async function ReportePorCobrar({ periodo, hoy, parametros }: Props) {
           completo
             ? {
                 monto: formatearMoneda(sumarMontos(filas.map((f) => f.monto))),
+                descontado: formatearMoneda(sumarMontos(filas.map((f) => f.descontado))),
                 aplicado: formatearMoneda(sumarMontos(filas.map((f) => f.aplicado))),
                 pendiente: <span data-total="pendiente">{formatearMoneda(sumarMontos(filas.map((f) => f.pendiente)))}</span>,
               }

@@ -6,8 +6,12 @@ import type { EstadoFormulario } from "@/lib/catalogos/estado";
 import { esUuid } from "@/lib/catalogos/presentacion";
 import { decimal, opcional } from "@/lib/finanzas/montos";
 import { clave, fallo, procesar, SIN_CLAVE, texto, traducir } from "@/lib/operaciones";
+import { camposRevisionFallas, idsFallas } from "@/lib/flota/prevenciones";
+import { revisarFallas } from "@/lib/flota/revision";
 import { leerLineas, NOMBRE_CAMPO_LINEAS } from "@/lib/bonos/lineas";
 import { falloTrasServicio, registrarLineas } from "@/lib/bonos/servidor";
+import { camposDescuentoAlta } from "@/lib/descuentos/definiciones";
+import { descuentoDelAlta, pactarTrasAlta } from "@/lib/descuentos/servidor";
 import {
   camposCancelarAlquiler,
   camposDevolucion,
@@ -22,19 +26,23 @@ const INVALIDA = fallo("Operación no válida.");
 const ruta = (id: string) => `/alquileres/${id}`;
 const esMomento = (valor: string) => !Number.isNaN(Date.parse(valor));
 
-/** Fechas y tarifa se eligieron en el paso anterior (argumentos enlazados, validados aquí). */
-export async function registrarAlquiler(
-  clienteId: string,
-  entrega: string,
-  devolucion: string,
-  tarifaId: string | null,
-  anterior: EstadoFormulario,
-  formData: FormData,
-): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposReserva([], null), "gestionarAlquileres", async (datos, supabase) => {
+/** Reserva en una sola pantalla: fechas, vehículo, tarifa y precio llegan en el mismo formulario. */
+export async function registrarAlquiler(clienteId: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const campos = [...camposReserva(), ...camposDescuentoAlta()];
+  return procesar(anterior, formData, campos, "gestionarAlquileres", async (datos, supabase) => {
     const idempotencia = clave(formData);
     if (!idempotencia) return SIN_CLAVE;
-    if (!esUuid(clienteId) || !esMomento(entrega) || !esMomento(devolucion) || (tarifaId !== null && !esUuid(tarifaId))) return INVALIDA;
+    if (!esUuid(clienteId)) return INVALIDA;
+    const entrega = String(datos.entrega);
+    const devolucion = String(datos.devolucion);
+    const tarifaId = texto(datos.tarifa_id);
+    if (!esMomento(entrega) || !esMomento(devolucion)) return INVALIDA;
+    if (Date.parse(devolucion) <= Date.parse(entrega)) {
+      return fallo("Revise los campos marcados.", { devolucion: "La devolución debe ser posterior a la entrega." });
+    }
+    // El descuento se valida antes de guardar nada (y exige el permiso).
+    const alta = await descuentoDelAlta(datos, texto(datos.precio));
+    if ("error" in alta) return alta;
     // Bonos y gastos de la reserva: se validan antes de guardar nada.
     const lectura = leerLineas(formData.get(NOMBRE_CAMPO_LINEAS));
     if (lectura.error !== undefined) return fallo(lectura.error);
@@ -49,6 +57,8 @@ export async function registrarAlquiler(
       p_notas: opcional(texto(datos.notas)),
     });
     if (error) return traducir(error);
+    const errorDescuento = await pactarTrasAlta(supabase, "alquiler", data, alta.descuento, "la reserva");
+    if (errorDescuento) return errorDescuento;
     const errorLineas = await registrarLineas(supabase, "alquiler", data, lectura.lineas);
     if (errorLineas) return falloTrasServicio("la reserva", errorLineas);
     return { destino: `${ruta(data)}?guardado=1` };
@@ -61,7 +71,7 @@ export async function modificarAlquiler(
   anterior: EstadoFormulario,
   formData: FormData,
 ): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposModificar([]), "gestionarAlquileres", async (datos, supabase) => {
+  return procesar(anterior, formData, camposModificar(), "gestionarAlquileres", async (datos, supabase) => {
     if (!esUuid(id) || (tarifaId !== null && !esUuid(tarifaId))) return INVALIDA;
     const { error } = await supabase.rpc("modificar_alquiler", {
       p_alquiler_id: id,
@@ -78,9 +88,18 @@ export async function modificarAlquiler(
   });
 }
 
-export async function entregarAlquiler(id: string, anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
-  return procesar(anterior, formData, camposEntrega(), "gestionarAlquileres", async (datos, supabase) => {
+/** fallas: las pendientes del vehículo que se mostraron al entregar (hay que confirmar su revisión). */
+export async function entregarAlquiler(
+  id: string,
+  fallas: string[],
+  anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
+  const campos = [...camposEntrega(), ...camposRevisionFallas(idsFallas(fallas)?.length ?? 0, false)];
+  return procesar(anterior, formData, campos, "gestionarAlquileres", async (datos, supabase) => {
     if (!esUuid(id)) return INVALIDA;
+    const errorFallas = await revisarFallas(supabase, "alquiler", id, fallas, datos);
+    if (errorFallas) return errorFallas;
     const { error } = await supabase.rpc("entregar_alquiler", {
       p_alquiler_id: id,
       p_km_salida: Number(datos.km),

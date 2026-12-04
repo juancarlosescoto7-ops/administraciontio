@@ -1,4 +1,4 @@
-// Generado con Supabase MCP tras permisos por usuario (2026-11-07).
+// Generado con Supabase MCP tras sucursales, parte 1 (2026-11-08).
 // No editar a mano: regenerar después de cada migración.
 
 export type Json =
@@ -19,6 +19,9 @@ export type Database = {
     Tables: {
       alquileres: {
         Row: {
+          descuento_motivo: string | null
+          descuento_tipo: string | null
+          descuento_valor: number | null
           actualizado_por: string | null
           cancelado_en: string | null
           cancelado_por: string | null
@@ -48,11 +51,15 @@ export type Database = {
           notas_devolucion: string | null
           notas_entrega: string | null
           precio_pactado: number
+          sucursal_id: string
           tarifa_id: string | null
           updated_at: string
           vehiculo_id: string
         }
         Insert: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           cancelado_en?: string | null
           cancelado_por?: string | null
@@ -82,11 +89,15 @@ export type Database = {
           notas_devolucion?: string | null
           notas_entrega?: string | null
           precio_pactado: number
+          sucursal_id: string
           tarifa_id?: string | null
           updated_at?: string
           vehiculo_id: string
         }
         Update: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           cancelado_en?: string | null
           cancelado_por?: string | null
@@ -116,6 +127,7 @@ export type Database = {
           notas_devolucion?: string | null
           notas_entrega?: string | null
           precio_pactado?: number
+          sucursal_id?: string
           tarifa_id?: string | null
           updated_at?: string
           vehiculo_id?: string
@@ -171,6 +183,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "alquileres_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "alquileres_tarifa_id_fkey"
             columns: ["tarifa_id"]
             isOneToOne: false
@@ -208,6 +227,7 @@ export type Database = {
           operacion_id: string
           reversado_en: string | null
           reversado_por: string | null
+          sucursal_id: string
         }
         Insert: {
           cargo_id: string
@@ -223,6 +243,7 @@ export type Database = {
           operacion_id: string
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id: string
         }
         Update: {
           cargo_id?: string
@@ -238,6 +259,7 @@ export type Database = {
           operacion_id?: string
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -282,6 +304,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "aplicaciones_cobro_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       asientos: {
@@ -296,6 +325,7 @@ export type Database = {
           id: string
           origen_id: string
           origen_tipo: Database["public"]["Enums"]["origen_financiero"]
+          sucursal_id: string
         }
         Insert: {
           actividad?: Database["public"]["Enums"]["actividad"] | null
@@ -308,6 +338,7 @@ export type Database = {
           id?: string
           origen_id: string
           origen_tipo: Database["public"]["Enums"]["origen_financiero"]
+          sucursal_id: string
         }
         Update: {
           actividad?: Database["public"]["Enums"]["actividad"] | null
@@ -320,6 +351,7 @@ export type Database = {
           id?: string
           origen_id?: string
           origen_tipo?: Database["public"]["Enums"]["origen_financiero"]
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -327,6 +359,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asientos_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -342,6 +381,7 @@ export type Database = {
           identificacion: string | null
           nombre: string
           notas: string | null
+          sucursal_id: string
           telefono: string | null
           tutor: string | null
           updated_at: string
@@ -356,6 +396,7 @@ export type Database = {
           identificacion?: string | null
           nombre: string
           notas?: string | null
+          sucursal_id: string
           telefono?: string | null
           tutor?: string | null
           updated_at?: string
@@ -370,6 +411,7 @@ export type Database = {
           identificacion?: string | null
           nombre?: string
           notas?: string | null
+          sucursal_id?: string
           telefono?: string | null
           tutor?: string | null
           updated_at?: string
@@ -387,6 +429,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "beneficiarios_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -415,6 +464,7 @@ export type Database = {
           nombre: string
           origen: Database["public"]["Enums"]["origen_bien"]
           proveedor_id: string | null
+          sucursal_id: string
           valor_residual: number
           vehiculo_id: string | null
           vencimiento: string | null
@@ -443,6 +493,7 @@ export type Database = {
           nombre: string
           origen: Database["public"]["Enums"]["origen_bien"]
           proveedor_id?: string | null
+          sucursal_id: string
           valor_residual?: number
           vehiculo_id?: string | null
           vencimiento?: string | null
@@ -471,6 +522,7 @@ export type Database = {
           nombre?: string
           origen?: Database["public"]["Enums"]["origen_bien"]
           proveedor_id?: string | null
+          sucursal_id?: string
           valor_residual?: number
           vehiculo_id?: string | null
           vencimiento?: string | null
@@ -503,6 +555,13 @@ export type Database = {
             columns: ["proveedor_id"]
             isOneToOne: false
             referencedRelation: "proveedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bienes_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
           {
@@ -573,6 +632,7 @@ export type Database = {
           created_at: string
           id: string
           monto: number
+          sucursal_id: string
         }
         Insert: {
           alquiler_id: string
@@ -581,6 +641,7 @@ export type Database = {
           created_at?: string
           id?: string
           monto: number
+          sucursal_id: string
         }
         Update: {
           alquiler_id?: string
@@ -589,6 +650,7 @@ export type Database = {
           created_at?: string
           id?: string
           monto?: number
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -612,6 +674,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "cargos_adicionales_alquiler_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       cargos_cliente: {
@@ -631,6 +700,7 @@ export type Database = {
           motivo_anulacion: string | null
           origen_id: string
           origen_tipo: Database["public"]["Enums"]["origen_cargo"]
+          sucursal_id: string
           vencimiento: string | null
         }
         Insert: {
@@ -649,6 +719,7 @@ export type Database = {
           motivo_anulacion?: string | null
           origen_id: string
           origen_tipo: Database["public"]["Enums"]["origen_cargo"]
+          sucursal_id: string
           vencimiento?: string | null
         }
         Update: {
@@ -667,6 +738,7 @@ export type Database = {
           motivo_anulacion?: string | null
           origen_id?: string
           origen_tipo?: Database["public"]["Enums"]["origen_cargo"]
+          sucursal_id?: string
           vencimiento?: string | null
         }
         Relationships: [
@@ -703,6 +775,13 @@ export type Database = {
             columns: ["cuenta_ingreso_id"]
             isOneToOne: false
             referencedRelation: "cuentas_contables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cargos_cliente_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -750,6 +829,7 @@ export type Database = {
           id: string
           identificacion: string | null
           nombre: string
+          sucursal_id: string
           telefono: string | null
           tipo: Database["public"]["Enums"]["tipo_cliente"]
           updated_at: string
@@ -764,6 +844,7 @@ export type Database = {
           id?: string
           identificacion?: string | null
           nombre: string
+          sucursal_id: string
           telefono?: string | null
           tipo?: Database["public"]["Enums"]["tipo_cliente"]
           updated_at?: string
@@ -778,6 +859,7 @@ export type Database = {
           id?: string
           identificacion?: string | null
           nombre?: string
+          sucursal_id?: string
           telefono?: string | null
           tipo?: Database["public"]["Enums"]["tipo_cliente"]
           updated_at?: string
@@ -795,6 +877,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clientes_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -815,6 +904,7 @@ export type Database = {
           referencia: string | null
           reversado_en: string | null
           reversado_por: string | null
+          sucursal_id: string
         }
         Insert: {
           cliente_id: string
@@ -831,6 +921,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id: string
         }
         Update: {
           cliente_id?: string
@@ -847,6 +938,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -891,6 +983,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "cobros_cliente_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       comprobantes_pago: {
@@ -898,16 +997,19 @@ export type Database = {
           created_at: string
           numero: number
           pago_gasto_id: string
+          sucursal_id: string
         }
         Insert: {
           created_at?: string
           numero: number
           pago_gasto_id: string
+          sucursal_id: string
         }
         Update: {
           created_at?: string
           numero?: number
           pago_gasto_id?: string
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -915,6 +1017,13 @@ export type Database = {
             columns: ["pago_gasto_id"]
             isOneToOne: true
             referencedRelation: "pagos_gasto"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comprobantes_pago_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -928,6 +1037,7 @@ export type Database = {
           id: string
           identificacion: string | null
           nombre: string
+          sucursal_id: string
           telefono: string | null
           updated_at: string
         }
@@ -939,6 +1049,7 @@ export type Database = {
           id?: string
           identificacion?: string | null
           nombre: string
+          sucursal_id: string
           telefono?: string | null
           updated_at?: string
         }
@@ -950,6 +1061,7 @@ export type Database = {
           id?: string
           identificacion?: string | null
           nombre?: string
+          sucursal_id?: string
           telefono?: string | null
           updated_at?: string
         }
@@ -968,6 +1080,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "conductores_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       contratos_membresia: {
@@ -979,6 +1098,7 @@ export type Database = {
           id: string
           membresia_id: string
           plantilla_version: number
+          sucursal_id: string
         }
         Insert: {
           contenido: string
@@ -988,6 +1108,7 @@ export type Database = {
           id?: string
           membresia_id: string
           plantilla_version: number
+          sucursal_id: string
         }
         Update: {
           contenido?: string
@@ -997,6 +1118,7 @@ export type Database = {
           id?: string
           membresia_id?: string
           plantilla_version?: number
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -1027,6 +1149,13 @@ export type Database = {
             referencedRelation: "plantillas_contrato"
             referencedColumns: ["version"]
           },
+          {
+            foreignKeyName: "contratos_membresia_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       contratos_servicio: {
@@ -1039,6 +1168,7 @@ export type Database = {
           id: string
           plantilla_version: number
           servicio_id: string | null
+          sucursal_id: string
           tipo: string
           transporte_id: string | null
           traslado_id: string | null
@@ -1052,6 +1182,7 @@ export type Database = {
           id?: string
           plantilla_version: number
           servicio_id?: string | null
+          sucursal_id: string
           tipo: string
           transporte_id?: string | null
           traslado_id?: string | null
@@ -1065,6 +1196,7 @@ export type Database = {
           id?: string
           plantilla_version?: number
           servicio_id?: string | null
+          sucursal_id?: string
           tipo?: string
           transporte_id?: string | null
           traslado_id?: string | null
@@ -1089,6 +1221,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_servicio_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
           {
@@ -1165,6 +1304,7 @@ export type Database = {
           id: string
           nombre: string
           numero_cuenta: string | null
+          sucursal_id: string
           tipo: Database["public"]["Enums"]["tipo_cuenta_dinero"]
           updated_at: string
         }
@@ -1177,6 +1317,7 @@ export type Database = {
           id?: string
           nombre: string
           numero_cuenta?: string | null
+          sucursal_id: string
           tipo: Database["public"]["Enums"]["tipo_cuenta_dinero"]
           updated_at?: string
         }
@@ -1189,6 +1330,7 @@ export type Database = {
           id?: string
           nombre?: string
           numero_cuenta?: string | null
+          sucursal_id?: string
           tipo?: Database["public"]["Enums"]["tipo_cuenta_dinero"]
           updated_at?: string
         }
@@ -1207,6 +1349,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "cuentas_dinero_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       depreciaciones_bien: {
@@ -1218,6 +1367,7 @@ export type Database = {
           id: string
           mes: string
           monto: number
+          sucursal_id: string
         }
         Insert: {
           bien_id: string
@@ -1227,6 +1377,7 @@ export type Database = {
           id?: string
           mes: string
           monto: number
+          sucursal_id: string
         }
         Update: {
           bien_id?: string
@@ -1236,6 +1387,7 @@ export type Database = {
           id?: string
           mes?: string
           monto?: number
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -1259,6 +1411,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "depreciaciones_bien_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       empleados: {
@@ -1270,6 +1429,7 @@ export type Database = {
           id: string
           nombre: string
           puesto: string | null
+          sucursal_id: string
           telefono: string | null
           updated_at: string
         }
@@ -1281,6 +1441,7 @@ export type Database = {
           id?: string
           nombre: string
           puesto?: string | null
+          sucursal_id: string
           telefono?: string | null
           updated_at?: string
         }
@@ -1292,6 +1453,7 @@ export type Database = {
           id?: string
           nombre?: string
           puesto?: string | null
+          sucursal_id?: string
           telefono?: string | null
           updated_at?: string
         }
@@ -1308,6 +1470,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "empleados_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -1329,6 +1498,7 @@ export type Database = {
           motivo_anulacion: string | null
           notas: string | null
           proveedor_id: string | null
+          sucursal_id: string
           vencimiento: string | null
         }
         Insert: {
@@ -1347,6 +1517,7 @@ export type Database = {
           motivo_anulacion?: string | null
           notas?: string | null
           proveedor_id?: string | null
+          sucursal_id: string
           vencimiento?: string | null
         }
         Update: {
@@ -1365,6 +1536,7 @@ export type Database = {
           motivo_anulacion?: string | null
           notas?: string | null
           proveedor_id?: string | null
+          sucursal_id?: string
           vencimiento?: string | null
         }
         Relationships: [
@@ -1396,6 +1568,13 @@ export type Database = {
             referencedRelation: "proveedores"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "gastos_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       gastos_personal: {
@@ -1404,18 +1583,21 @@ export type Database = {
           empleado_id: string | null
           gasto_id: string
           nombre_destinatario: string
+          sucursal_id: string
         }
         Insert: {
           conductor_id?: string | null
           empleado_id?: string | null
           gasto_id: string
           nombre_destinatario: string
+          sucursal_id: string
         }
         Update: {
           conductor_id?: string | null
           empleado_id?: string | null
           gasto_id?: string
           nombre_destinatario?: string
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -1446,6 +1628,13 @@ export type Database = {
             referencedRelation: "saldos_gastos"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "gastos_personal_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       gastos_servicio: {
@@ -1454,6 +1643,7 @@ export type Database = {
           created_at: string
           gasto_id: string
           membresia_id: string | null
+          sucursal_id: string
           transporte_id: string | null
           traslado_id: string | null
         }
@@ -1462,6 +1652,7 @@ export type Database = {
           created_at?: string
           gasto_id: string
           membresia_id?: string | null
+          sucursal_id: string
           transporte_id?: string | null
           traslado_id?: string | null
         }
@@ -1470,6 +1661,7 @@ export type Database = {
           created_at?: string
           gasto_id?: string
           membresia_id?: string | null
+          sucursal_id?: string
           transporte_id?: string | null
           traslado_id?: string | null
         }
@@ -1517,6 +1709,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "gastos_servicio_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "gastos_servicio_transporte_id_fkey"
             columns: ["transporte_id"]
             isOneToOne: false
@@ -1554,6 +1753,7 @@ export type Database = {
           debe: number
           haber: number
           id: string
+          sucursal_id: string
         }
         Insert: {
           asiento_id: string
@@ -1562,6 +1762,7 @@ export type Database = {
           debe?: number
           haber?: number
           id?: string
+          sucursal_id: string
         }
         Update: {
           asiento_id?: string
@@ -1570,6 +1771,7 @@ export type Database = {
           debe?: number
           haber?: number
           id?: string
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -1600,6 +1802,13 @@ export type Database = {
             referencedRelation: "saldos_cuentas_dinero"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "lineas_asiento_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       mantenimientos_vehiculo: {
@@ -1617,6 +1826,7 @@ export type Database = {
           proximo_km: number | null
           regreso: string
           salida: string
+          sucursal_id: string
           tipo: string
           vehiculo_id: string
         }
@@ -1634,6 +1844,7 @@ export type Database = {
           proximo_km?: number | null
           regreso: string
           salida: string
+          sucursal_id: string
           tipo: string
           vehiculo_id: string
         }
@@ -1651,6 +1862,7 @@ export type Database = {
           proximo_km?: number | null
           regreso?: string
           salida?: string
+          sucursal_id?: string
           tipo?: string
           vehiculo_id?: string
         }
@@ -1660,6 +1872,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mantenimientos_vehiculo_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
           {
@@ -1678,6 +1897,142 @@ export type Database = {
           },
         ]
       }
+      prevenciones_vehiculo: {
+        Row: {
+          cerrada_en: string | null
+          cerrada_por: string | null
+          creado_por: string | null
+          created_at: string
+          descripcion: string
+          estado: string
+          id: string
+          idempotencia: string
+          nota_cierre: string | null
+          sucursal_id: string
+          vehiculo_id: string
+        }
+        Insert: {
+          cerrada_en?: string | null
+          cerrada_por?: string | null
+          creado_por?: string | null
+          created_at?: string
+          descripcion: string
+          estado?: string
+          id?: string
+          idempotencia: string
+          nota_cierre?: string | null
+          sucursal_id: string
+          vehiculo_id: string
+        }
+        Update: {
+          cerrada_en?: string | null
+          cerrada_por?: string | null
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string
+          estado?: string
+          id?: string
+          idempotencia?: string
+          nota_cierre?: string | null
+          sucursal_id?: string
+          vehiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prevenciones_vehiculo_cerrada_por_fkey"
+            columns: ["cerrada_por"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prevenciones_vehiculo_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prevenciones_vehiculo_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prevenciones_vehiculo_vehiculo_id_fkey"
+            columns: ["vehiculo_id"]
+            isOneToOne: false
+            referencedRelation: "vehiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      revisiones_prevencion: {
+        Row: {
+          conductor_id: string | null
+          creado_por: string | null
+          created_at: string
+          id: string
+          observacion: string | null
+          origen_id: string
+          origen_tipo: Database["public"]["Enums"]["origen_ocupacion"]
+          prevencion_id: string
+          sucursal_id: string
+        }
+        Insert: {
+          conductor_id?: string | null
+          creado_por?: string | null
+          created_at?: string
+          id?: string
+          observacion?: string | null
+          origen_id: string
+          origen_tipo: Database["public"]["Enums"]["origen_ocupacion"]
+          prevencion_id: string
+          sucursal_id: string
+        }
+        Update: {
+          conductor_id?: string | null
+          creado_por?: string | null
+          created_at?: string
+          id?: string
+          observacion?: string | null
+          origen_id?: string
+          origen_tipo?: Database["public"]["Enums"]["origen_ocupacion"]
+          prevencion_id?: string
+          sucursal_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "revisiones_prevencion_conductor_id_fkey"
+            columns: ["conductor_id"]
+            isOneToOne: false
+            referencedRelation: "conductores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "revisiones_prevencion_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "revisiones_prevencion_prevencion_id_fkey"
+            columns: ["prevencion_id"]
+            isOneToOne: false
+            referencedRelation: "prevenciones_vehiculo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "revisiones_prevencion_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       membresia_beneficiarios: {
         Row: {
           activo: boolean
@@ -1691,6 +2046,7 @@ export type Database = {
           id: string
           membresia_id: string
           motivo_baja: string | null
+          sucursal_id: string
         }
         Insert: {
           activo?: boolean
@@ -1704,6 +2060,7 @@ export type Database = {
           id?: string
           membresia_id: string
           motivo_baja?: string | null
+          sucursal_id: string
         }
         Update: {
           activo?: boolean
@@ -1717,6 +2074,7 @@ export type Database = {
           id?: string
           membresia_id?: string
           motivo_baja?: string | null
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -1754,10 +2112,88 @@ export type Database = {
             referencedRelation: "saldos_membresias"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "membresia_beneficiarios_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      descuentos_cargo: {
+        Row: {
+          cargo_id: string
+          cliente_id: string
+          creado_por: string | null
+          created_at: string
+          estado: Database["public"]["Enums"]["estado_aplicacion"]
+          fecha: string
+          id: string
+          idempotencia: string
+          monto: number
+          motivo: string
+          motivo_reverso: string | null
+          origen: string
+          porcentaje: number | null
+          reversado_en: string | null
+          reversado_por: string | null
+          sucursal_id: string
+          tipo: string
+        }
+        Insert: {
+          cargo_id: string
+          cliente_id: string
+          creado_por?: string | null
+          created_at?: string
+          estado?: Database["public"]["Enums"]["estado_aplicacion"]
+          fecha: string
+          id?: string
+          idempotencia: string
+          monto: number
+          motivo: string
+          motivo_reverso?: string | null
+          origen: string
+          porcentaje?: number | null
+          reversado_en?: string | null
+          reversado_por?: string | null
+          sucursal_id: string
+          tipo: string
+        }
+        Update: {
+          cargo_id?: string
+          cliente_id?: string
+          creado_por?: string | null
+          created_at?: string
+          estado?: Database["public"]["Enums"]["estado_aplicacion"]
+          fecha?: string
+          id?: string
+          idempotencia?: string
+          monto?: number
+          motivo?: string
+          motivo_reverso?: string | null
+          origen?: string
+          porcentaje?: number | null
+          reversado_en?: string | null
+          reversado_por?: string | null
+          sucursal_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "descuentos_cargo_cargo_fkey"
+            columns: ["cargo_id", "cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cargos_cliente"
+            referencedColumns: ["id", "cliente_id"]
+          },
         ]
       }
       membresias: {
         Row: {
+          descuento_motivo: string | null
+          descuento_tipo: string | null
+          descuento_valor: number | null
           actualizado_por: string | null
           cancelada_en: string | null
           cancelada_por: string | null
@@ -1777,10 +2213,14 @@ export type Database = {
           plan_id: string
           precio_pactado: number
           proxima_renovacion: string
+          sucursal_id: string
           suspendida_desde: string | null
           updated_at: string
         }
         Insert: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           cancelada_en?: string | null
           cancelada_por?: string | null
@@ -1800,10 +2240,14 @@ export type Database = {
           plan_id: string
           precio_pactado: number
           proxima_renovacion: string
+          sucursal_id: string
           suspendida_desde?: string | null
           updated_at?: string
         }
         Update: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           cancelada_en?: string | null
           cancelada_por?: string | null
@@ -1823,6 +2267,7 @@ export type Database = {
           plan_id?: string
           precio_pactado?: number
           proxima_renovacion?: string
+          sucursal_id?: string
           suspendida_desde?: string | null
           updated_at?: string
         }
@@ -1869,6 +2314,13 @@ export type Database = {
             referencedRelation: "planes"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "membresias_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       movimientos_dinero: {
@@ -1883,6 +2335,7 @@ export type Database = {
           monto_con_signo: number
           origen_id: string
           origen_tipo: Database["public"]["Enums"]["origen_financiero"]
+          sucursal_id: string
           tipo: Database["public"]["Enums"]["tipo_movimiento"]
         }
         Insert: {
@@ -1896,6 +2349,7 @@ export type Database = {
           monto_con_signo: number
           origen_id: string
           origen_tipo: Database["public"]["Enums"]["origen_financiero"]
+          sucursal_id: string
           tipo: Database["public"]["Enums"]["tipo_movimiento"]
         }
         Update: {
@@ -1909,6 +2363,7 @@ export type Database = {
           monto_con_signo?: number
           origen_id?: string
           origen_tipo?: Database["public"]["Enums"]["origen_financiero"]
+          sucursal_id?: string
           tipo?: Database["public"]["Enums"]["tipo_movimiento"]
         }
         Relationships: [
@@ -1940,6 +2395,13 @@ export type Database = {
             referencedRelation: "saldos_cuentas_dinero"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "movimientos_dinero_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       ocupaciones_recurso: {
@@ -1955,6 +2417,7 @@ export type Database = {
           origen_tipo: Database["public"]["Enums"]["origen_ocupacion"]
           recurso_id: string
           recurso_tipo: string
+          sucursal_id: string
         }
         Insert: {
           activa?: boolean
@@ -1968,6 +2431,7 @@ export type Database = {
           origen_tipo: Database["public"]["Enums"]["origen_ocupacion"]
           recurso_id: string
           recurso_tipo: string
+          sucursal_id: string
         }
         Update: {
           activa?: boolean
@@ -1981,6 +2445,7 @@ export type Database = {
           origen_tipo?: Database["public"]["Enums"]["origen_ocupacion"]
           recurso_id?: string
           recurso_tipo?: string
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -1988,6 +2453,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ocupaciones_recurso_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -2008,6 +2480,7 @@ export type Database = {
           referencia: string | null
           reversado_en: string | null
           reversado_por: string | null
+          sucursal_id: string
         }
         Insert: {
           bien_id: string
@@ -2024,6 +2497,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id: string
         }
         Update: {
           bien_id?: string
@@ -2040,6 +2514,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -2084,6 +2559,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "pagos_bien_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       pagos_gasto: {
@@ -2102,6 +2584,7 @@ export type Database = {
           referencia: string | null
           reversado_en: string | null
           reversado_por: string | null
+          sucursal_id: string
         }
         Insert: {
           creado_por?: string | null
@@ -2118,6 +2601,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id: string
         }
         Update: {
           creado_por?: string | null
@@ -2134,6 +2618,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -2178,6 +2663,13 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "pagos_gasto_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       perfiles: {
@@ -2191,6 +2683,7 @@ export type Database = {
           nombre: string
           permisos_denegados: string[]
           rol: Database["public"]["Enums"]["rol_usuario"]
+          sucursal_id: string | null
           updated_at: string
         }
         Insert: {
@@ -2203,6 +2696,7 @@ export type Database = {
           nombre: string
           permisos_denegados?: string[]
           rol?: Database["public"]["Enums"]["rol_usuario"]
+          sucursal_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -2215,6 +2709,7 @@ export type Database = {
           nombre?: string
           permisos_denegados?: string[]
           rol?: Database["public"]["Enums"]["rol_usuario"]
+          sucursal_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2223,6 +2718,13 @@ export type Database = {
             columns: ["actualizado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perfiles_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -2241,6 +2743,7 @@ export type Database = {
           membresia_id: string
           modalidad_cupo: Database["public"]["Enums"]["modalidad_cupo"]
           precio: number
+          sucursal_id: string
         }
         Insert: {
           cargo_id?: string | null
@@ -2255,6 +2758,7 @@ export type Database = {
           membresia_id: string
           modalidad_cupo: Database["public"]["Enums"]["modalidad_cupo"]
           precio: number
+          sucursal_id: string
         }
         Update: {
           cargo_id?: string | null
@@ -2269,6 +2773,7 @@ export type Database = {
           membresia_id?: string
           modalidad_cupo?: Database["public"]["Enums"]["modalidad_cupo"]
           precio?: number
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -2304,6 +2809,13 @@ export type Database = {
             columns: ["membresia_id"]
             isOneToOne: false
             referencedRelation: "saldos_membresias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "periodos_membresia_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -2514,6 +3026,7 @@ export type Database = {
           motivo_liberacion: string | null
           periodo_id: string | null
           periodo_inicio: string
+          sucursal_id: string
           traslado_id: string
         }
         Insert: {
@@ -2530,6 +3043,7 @@ export type Database = {
           motivo_liberacion?: string | null
           periodo_id?: string | null
           periodo_inicio: string
+          sucursal_id: string
           traslado_id: string
         }
         Update: {
@@ -2546,6 +3060,7 @@ export type Database = {
           motivo_liberacion?: string | null
           periodo_id?: string | null
           periodo_inicio?: string
+          sucursal_id?: string
           traslado_id?: string
         }
         Relationships: [
@@ -2599,6 +3114,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "reservas_beneficio_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "reservas_beneficio_traslado_id_fkey"
             columns: ["traslado_id"]
             isOneToOne: false
@@ -2613,6 +3135,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      sucursales: {
+        Row: {
+          activo: boolean
+          codigo: string
+          created_at: string
+          id: string
+          nombre: string
+          orden: number
+        }
+        Insert: {
+          activo?: boolean
+          codigo: string
+          created_at?: string
+          id?: string
+          nombre: string
+          orden?: number
+        }
+        Update: {
+          activo?: boolean
+          codigo?: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          orden?: number
+        }
+        Relationships: []
       }
       tarifas: {
         Row: {
@@ -2683,6 +3232,7 @@ export type Database = {
           referencia: string | null
           reversado_en: string | null
           reversado_por: string | null
+          sucursal_id: string
         }
         Insert: {
           creado_por?: string | null
@@ -2698,6 +3248,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id: string
         }
         Update: {
           creado_por?: string | null
@@ -2713,6 +3264,7 @@ export type Database = {
           referencia?: string | null
           reversado_en?: string | null
           reversado_por?: string | null
+          sucursal_id?: string
         }
         Relationships: [
           {
@@ -2757,10 +3309,20 @@ export type Database = {
             referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "transferencias_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
         ]
       }
       transportes: {
         Row: {
+          descuento_motivo: string | null
+          descuento_tipo: string | null
+          descuento_valor: number | null
           actualizado_por: string | null
           cancelado_en: string | null
           cancelado_por: string | null
@@ -2785,11 +3347,15 @@ export type Database = {
           notas_finales: string | null
           origen: string
           precio_pactado: number | null
+          sucursal_id: string
           tarifa_id: string | null
           updated_at: string
           vehiculo_id: string | null
         }
         Insert: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           cancelado_en?: string | null
           cancelado_por?: string | null
@@ -2814,11 +3380,15 @@ export type Database = {
           notas_finales?: string | null
           origen: string
           precio_pactado?: number | null
+          sucursal_id: string
           tarifa_id?: string | null
           updated_at?: string
           vehiculo_id?: string | null
         }
         Update: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           cancelado_en?: string | null
           cancelado_por?: string | null
@@ -2843,6 +3413,7 @@ export type Database = {
           notas_finales?: string | null
           origen?: string
           precio_pactado?: number | null
+          sucursal_id?: string
           tarifa_id?: string | null
           updated_at?: string
           vehiculo_id?: string | null
@@ -2905,6 +3476,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transportes_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "transportes_tarifa_id_fkey"
             columns: ["tarifa_id"]
             isOneToOne: false
@@ -2929,6 +3507,9 @@ export type Database = {
       }
       traslados_ambulancia: {
         Row: {
+          descuento_motivo: string | null
+          descuento_tipo: string | null
+          descuento_valor: number | null
           actualizado_por: string | null
           beneficiario_id: string | null
           cancelado_en: string | null
@@ -2962,12 +3543,16 @@ export type Database = {
           pasajero: string | null
           periodo_id: string | null
           precio_pactado: number | null
+          sucursal_id: string
           tarifa_id: string | null
           tipo: Database["public"]["Enums"]["tipo_traslado"]
           updated_at: string
           vehiculo_id: string | null
         }
         Insert: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           beneficiario_id?: string | null
           cancelado_en?: string | null
@@ -3001,12 +3586,16 @@ export type Database = {
           pasajero?: string | null
           periodo_id?: string | null
           precio_pactado?: number | null
+          sucursal_id: string
           tarifa_id?: string | null
           tipo: Database["public"]["Enums"]["tipo_traslado"]
           updated_at?: string
           vehiculo_id?: string | null
         }
         Update: {
+          descuento_motivo?: string | null
+          descuento_tipo?: string | null
+          descuento_valor?: number | null
           actualizado_por?: string | null
           beneficiario_id?: string | null
           cancelado_en?: string | null
@@ -3040,6 +3629,7 @@ export type Database = {
           pasajero?: string | null
           periodo_id?: string | null
           precio_pactado?: number | null
+          sucursal_id?: string
           tarifa_id?: string | null
           tipo?: Database["public"]["Enums"]["tipo_traslado"]
           updated_at?: string
@@ -3138,6 +3728,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "traslados_ambulancia_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "traslados_ambulancia_tarifa_id_fkey"
             columns: ["tarifa_id"]
             isOneToOne: false
@@ -3174,6 +3771,7 @@ export type Database = {
           modelo: string | null
           nombre: string | null
           placa: string | null
+          sucursal_id: string
           tipo: Database["public"]["Enums"]["tipo_vehiculo"]
           updated_at: string
         }
@@ -3190,6 +3788,7 @@ export type Database = {
           modelo?: string | null
           nombre?: string | null
           placa?: string | null
+          sucursal_id: string
           tipo: Database["public"]["Enums"]["tipo_vehiculo"]
           updated_at?: string
         }
@@ -3206,6 +3805,7 @@ export type Database = {
           modelo?: string | null
           nombre?: string | null
           placa?: string | null
+          sucursal_id?: string
           tipo?: Database["public"]["Enums"]["tipo_vehiculo"]
           updated_at?: string
         }
@@ -3222,6 +3822,13 @@ export type Database = {
             columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehiculos_sucursal_id_fkey"
+            columns: ["sucursal_id"]
+            isOneToOne: false
+            referencedRelation: "sucursales"
             referencedColumns: ["id"]
           },
         ]
@@ -3342,6 +3949,7 @@ export type Database = {
           codigo: string | null
           descuadres: number | null
           en_recorrido: boolean | null
+          fallas_pendientes: number | null
           estado: Database["public"]["Enums"]["estado_vehiculo"] | null
           km_actual: number | null
           km_para_mantenimiento: number | null
@@ -3513,6 +4121,7 @@ export type Database = {
           actividad: Database["public"]["Enums"]["actividad"] | null
           anulado_en: string | null
           aplicado: number | null
+          descontado: number | null
           cliente_id: string | null
           cliente_nombre: string | null
           concepto: string | null
@@ -3562,6 +4171,7 @@ export type Database = {
           saldo_a_favor: number | null
           total_aplicado: number | null
           total_cargos: number | null
+          total_descontado: number | null
         }
         Relationships: []
       }
@@ -3715,6 +4325,7 @@ export type Database = {
       }
       saldos_periodos: {
         Row: {
+          descontado: number | null
           aplicado: number | null
           cargo_estado: Database["public"]["Enums"]["estado_cargo"] | null
           cargo_id: string | null
@@ -4074,6 +4685,31 @@ export type Database = {
         Args: { p_cargo_id: string; p_motivo: string }
         Returns: undefined
       }
+      otorgar_descuento: {
+        Args: {
+          p_cargo_id: string
+          p_idempotencia: string
+          p_motivo: string
+          p_tipo: string
+          p_valor: number
+        }
+        Returns: string
+      }
+      pactar_descuento: {
+        Args: {
+          p_incluir_emitidas?: boolean
+          p_motivo: string
+          p_servicio: string
+          p_servicio_id: string
+          p_tipo: string
+          p_valor: number
+        }
+        Returns: number
+      }
+      reversar_descuento: {
+        Args: { p_descuento_id: string; p_motivo: string }
+        Returns: undefined
+      }
       anular_gasto: {
         Args: { p_gasto_id: string; p_motivo: string }
         Returns: undefined
@@ -4098,6 +4734,10 @@ export type Database = {
           p_traslado_id: string
           p_vehiculo_id: string
         }
+        Returns: undefined
+      }
+      asignar_sucursal_usuario: {
+        Args: { p_id: string; p_motivo?: string; p_sucursal_id: string }
         Returns: undefined
       }
       avisos_operacion: {
@@ -4251,6 +4891,10 @@ export type Database = {
             }
             Returns: string[]
           }
+      eliminar_usuario: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: undefined
+      }
       establecer_vencimiento_membresia: {
         Args: { p_fecha_fin: string; p_membresia_id: string; p_motivo: string }
         Returns: undefined
@@ -4557,6 +5201,23 @@ export type Database = {
       registrar_gastos_de_servicio: {
         Args: { p_lineas: Json; p_servicio_id: string; p_tipo: string }
         Returns: string[]
+      }
+      cerrar_prevencion: {
+        Args: { p_estado: string; p_nota: string; p_prevencion_id: string }
+        Returns: undefined
+      }
+      registrar_prevencion: {
+        Args: { p_descripcion: string; p_idempotencia: string; p_vehiculo_id: string }
+        Returns: string
+      }
+      revisar_prevenciones: {
+        Args: {
+          p_observacion?: string
+          p_origen_id: string
+          p_origen_tipo: Database["public"]["Enums"]["origen_ocupacion"]
+          p_prevenciones: string[]
+        }
+        Returns: number
       }
       registrar_mantenimiento: {
         Args: {
@@ -4910,6 +5571,7 @@ export type Database = {
         | "pago_bien"
         | "depreciacion"
         | "baja_bien"
+        | "descuento"
       origen_ocupacion: "traslado" | "alquiler" | "transporte"
       rol_usuario: "administrador" | "operador" | "finanzas"
       tipo_cliente: "natural" | "juridica"
@@ -5109,6 +5771,7 @@ export const Constants = {
         "pago_bien",
         "depreciacion",
         "baja_bien",
+        "descuento",
       ],
       origen_ocupacion: ["traslado", "alquiler", "transporte"],
       rol_usuario: ["administrador", "operador", "finanzas"],

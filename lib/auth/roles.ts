@@ -81,6 +81,12 @@ export const PERMISOS_FINANZAS = {
   transferir: ["administrador", "finanzas"],
   /** Reportes consolidados: resultados, CxC/CxP, caja y bancos (public.reporte_*). */
   verReportes: ["administrador", "finanzas"],
+  /**
+   * Descuentos a clientes (2026-11-12): pactado al registrar el servicio o
+   * sobre lo pendiente de un cargo, y su reverso (public.pactar_descuento,
+   * otorgar_descuento y reversar_descuento).
+   */
+  otorgarDescuentos: ["administrador"],
   /** Reversos, anulaciones y saldos iniciales. */
   corregir: ["administrador"],
 } as const satisfies Record<string, readonly Rol[]>;
@@ -115,6 +121,12 @@ export const PERMISOS_OPERACIONES = {
   corregirKilometraje: ["administrador"],
   /** Registrar mantenimientos de vehículos (public.registrar_mantenimiento). */
   gestionarFlota: ["administrador", "operador"],
+  /**
+   * Prevenciones: registrar y cerrar fallas de los vehículos
+   * (public.registrar_prevencion y cerrar_prevencion, 2026-11-16). La
+   * confirmación de revisión al salir va con el permiso del servicio.
+   */
+  gestionarPrevenciones: ["administrador", "operador"],
 } as const satisfies Record<string, readonly Rol[]>;
 
 const PERMISOS = { ...PERMISOS_FINANZAS, ...PERMISOS_MEMBRESIAS, ...PERMISOS_AMBULANCIAS, ...PERMISOS_OPERACIONES };

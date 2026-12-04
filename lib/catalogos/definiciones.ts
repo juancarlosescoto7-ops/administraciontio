@@ -15,6 +15,26 @@ export type TipoCampo =
 
 export type Opcion = { valor: string; etiqueta: string };
 
+export type ActividadRecurso = "alquileres" | "transportes" | "ambulancias";
+export type OrigenOcupacion = "alquiler" | "transporte" | "traslado";
+
+/**
+ * Vehículo o conductor elegido en tarjetas que muestran, en vivo, si está
+ * libre en el horario del formulario: «entrega»/«devolucion» o «inicio»/«minutos»,
+ * o un intervalo fijo cuando el formulario no tiene fechas.
+ */
+export type RecursoCampo = {
+  actividad: ActividadRecurso;
+  tipo: "vehiculo" | "conductor";
+  /** Instantes ISO del servicio cuando el formulario no los pide. */
+  intervalo?: { inicio: string; fin: string };
+  /** Servicio que se edita: sus propias ocupaciones no cuentan como cruce. */
+  origen?: { tipo: OrigenOcupacion; id: string };
+};
+
+/** Tarifa que propone el precio («porDia»: precio × días del alquiler). */
+export type TarifaCampo = { valor: string; etiqueta: string; precio: string; porDia: boolean };
+
 export type Campo = {
   duracion?: boolean;
   nombre: string;
@@ -41,6 +61,12 @@ export type Campo = {
   ayuda?: string;
   /** Alto del área de texto (texto_largo), en líneas. */
   filas?: number;
+  /** Selección de vehículo o conductor con su disponibilidad (tipo «seleccion»). */
+  recurso?: RecursoCampo;
+  /** Selección de tarifa que escribe el precio propuesto en el campo «precio». */
+  tarifas?: readonly TarifaCampo[];
+  /** Fecha y hora final que puede calcularse con una duración desde este otro campo. */
+  duracionDesde?: string;
 };
 
 export type Columna = { campo: string; etiqueta: string };

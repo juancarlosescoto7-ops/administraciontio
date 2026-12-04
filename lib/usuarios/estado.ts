@@ -6,3 +6,5 @@ export type EstadoUsuario = {
   errores: Partial<Record<keyof ValoresUsuario, string>>;
   error: string | null;
 };
+
+export type EstadoEliminarUsuario = { revision: number; error: string | null };

@@ -24,11 +24,12 @@ function todosLosGrupos(rol: { rol: Rol } & Restricciones): GrupoNavegacion[] {
       ],
     },
     {
-      titulo: "Clientes",
+      titulo: "Clientes y proveedores",
       icono: "clientes",
       enlaces: [
         { href: "/clientes", etiqueta: "Clientes" },
         { href: "/beneficiarios", etiqueta: "Beneficiarios" },
+        { href: "/proveedores", etiqueta: "Proveedores" },
       ],
     },
     {
@@ -37,6 +38,7 @@ function todosLosGrupos(rol: { rol: Rol } & Restricciones): GrupoNavegacion[] {
       enlaces: [
         { href: "/vehiculos", etiqueta: "Vehículos" },
         { href: "/flota", etiqueta: "Kilometraje y mantenimiento" },
+        { href: "/prevenciones", etiqueta: "Prevenciones" },
         { href: "/conductores", etiqueta: "Conductores" },
         ...(puede("gestionarGastos", rol) ? [{ href: "/empleados", etiqueta: "Empleados" }] : []),
       ],
@@ -46,12 +48,11 @@ function todosLosGrupos(rol: { rol: Rol } & Restricciones): GrupoNavegacion[] {
       icono: "finanzas",
       enlaces: [
         { href: "/finanzas/cobros", etiqueta: "Cobros" },
-        { href: "/finanzas/cargos", etiqueta: "Cargos" },
-        { href: "/finanzas/pendientes", etiqueta: "Pendientes" },
+        { href: "/finanzas/pendientes", etiqueta: "Estados de cuenta" },
+        { href: "/finanzas/cargos", etiqueta: "Cargos a clientes" },
         ...(puede("verTesoreria", rol) ? [{ href: "/finanzas/gastos", etiqueta: "Gastos" }] : []),
         { href: "/finanzas/cuentas", etiqueta: "Cajas y bancos" },
         ...(puede("gestionarBienes", rol) ? [{ href: "/finanzas/bienes", etiqueta: "Bienes de la empresa" }] : []),
-        { href: "/proveedores", etiqueta: "Proveedores" },
         ...(puede("verReportes", rol) ? [{ href: "/reportes", etiqueta: "Reportes" }] : []),
       ],
     },
@@ -64,8 +65,12 @@ function todosLosGrupos(rol: { rol: Rol } & Restricciones): GrupoNavegacion[] {
         ...(puede("gestionarContrato", rol) ? [{ href: "/configuracion/contrato", etiqueta: "Contratos" }] : []),
         ...(puedeAdministrarUsuarios(rol) ? [{ href: "/configuracion/usuarios", etiqueta: "Usuarios" }] : []),
         ...(rol.esDesarrollador ? [{ href: RUTA_PERMISOS, etiqueta: "Permisos" }] : []),
-        { href: "/peticiones", etiqueta: "Peticiones" },
       ],
+    },
+    {
+      titulo: "Ayuda",
+      icono: "documento",
+      enlaces: [{ href: "/peticiones", etiqueta: "Peticiones y sugerencias" }],
     },
   ];
 }

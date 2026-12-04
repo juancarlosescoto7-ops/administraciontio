@@ -1,5 +1,228 @@
 # Estado del proyecto
 
+## Prevenciones de vehículos (2026-11-16)
+
+**Solicitud:** «registrar prevenciones en los vehículos: el administrador registra una falla que se le haya escuchado o visto a un vehículo y el chofer la debe revisar antes de realizar un viaje; o la administradora puede verla antes de realizar una reserva». Decisiones del propietario consultadas antes de implementar (registradas en el §16 de `ESPECIFICACION_MAESTRA.md`): confirmar la revisión al salir sin bloquear, sin gravedad, cierre como resuelta o descartada por administrador y operador. No se inicia E7.
+
+### Cómo funciona
+
+- **Registrar.** En **Prevenciones** (`/prevenciones`, menú «Flota y personal») con selección del vehículo, o en la ficha de flota del vehículo (`/flota/[id]`, sección «Prevenciones»). Solo descripción. Clave de idempotencia: un reintento no duplica.
+- **Ver antes de reservar o asignar.** Las tarjetas de vehículos de altas y fichas (alquiler, transporte, traslado y urgente) muestran «N fallas reportadas» con su texto. Al elegir uno con fallas aparece un aviso.
+- **Revisar antes de salir.** Las fichas de traslado, transporte y alquiler sin iniciar muestran las fallas pendientes del vehículo asignado. Los formularios «Iniciar traslado», «Iniciar servicio» y «Registrar entrega» piden la casilla «El conductor revisó… antes de salir» (en alquiler: «Se revisaron… antes de entregar») y una observación opcional. Se guarda una revisión por falla y salida (`revisiones_prevencion`: servicio, conductor asignado, usuario, fecha, observación) y una línea «Fallas reportadas revisadas» en el historial del servicio.
+- **Control en la base.** `iniciar_transporte`, `iniciar_traslado` y `entregar_alquiler` rechazan la salida si queda alguna falla pendiente del vehículo sin revisión para ese servicio. Esto cubre también una falla registrada mientras el formulario estaba abierto: el mensaje pide recargar.
+- **Cerrar.** En la ficha de la falla (`/prevenciones/[id]`): «Resuelta» (qué se hizo) o «Descartada» (motivo), una sola vez; repetir el mismo cierre no hace nada. La ficha lista las revisiones antes de salir.
+- **Avisos.** El listado de flota tiene la columna «Fallas» y un aviso; el inicio suma «Fallas reportadas en vehículos» en «Requiere atención».
+- **Permisos.** Módulo nuevo «Prevenciones» con la función `gestionarPrevenciones` (administrador y operador; finanzas consulta), apagable por el desarrollador. Confirmar la revisión al salir va con el permiso de cada servicio. Las fallas y revisiones son de la sucursal del vehículo (RLS restrictiva y disparador `asignar_sucursal`).
+
+### Migración (aplicada por el propietario en el SQL Editor y registrada en `schema_migrations`)
+
+| Versión | Contenido |
+|---|---|
+| `20261116120000_prevenciones_vehiculo.sql` | Tablas `prevenciones_vehiculo` y `revisiones_prevencion` (sin borrado; la falla cambia una sola vez al cerrarse; la revisión es inmutable; RLS por sucursal; sin escritura directa). `resumen_flota` suma `fallas_pendientes` al final. Funciones `registrar_prevencion`, `cerrar_prevencion` y `revisar_prevenciones`; privadas `servicio_para_revision` y `exigir_prevenciones_revisadas`. Parches exactos (fallan si no encuentran el texto) a `iniciar_transporte`, `iniciar_traslado` y `entregar_alquiler`. |
+
+No depende de la migración de descuentos, que sigue sin aplicar.
+
+### Pruebas
+
+- `npx tsc --noEmit`: OK. `npx vitest run`: **211/211** (8 nuevas en `lib/flota/prevenciones.test.ts`). ESLint sin errores en los archivos tocados.
+- **Contra la base de desarrollo** (bloques que terminan en `raise exception`, sin dejar datos), 25 escenarios correctos, entre ellos:
+  - idempotencia y clave reutilizada;
+  - la sucursal se toma del vehículo y `fallas_pendientes` sube a 1;
+  - la entrega del alquiler y el inicio del transporte se rechazan sin revisión;
+  - una falla de otro vehículo se rechaza; la revisión repetida no duplica; se guardan conductor y observación;
+  - la revisión de otro servicio no vale; tras revisar, el transporte inicia;
+  - no se revisa un servicio ya iniciado; revisión inmutable; falla sin borrado;
+  - el cierre exige nota y se hace una sola vez; una falla cerrada no se edita; `fallas_pendientes` vuelve a 0;
+  - bitácora de registrar, revisar y cerrar;
+  - otra sucursal no registra, no cierra ni revisa; el rol finanzas no registra.
+- **RLS con rol `authenticated`:** el administrador general y la oficina de Talanga ven la falla; la de Cantarranas no; el insert directo se rechaza.
+- **Avisos de seguridad de Supabase:** solo el aviso general de funciones SECURITY DEFINER ejecutables (diseño del proyecto: cada una valida el rol) y el previo de contraseñas filtradas.
+- **No ejecutados:** `npm run build` (para no interferir con el `next dev` del propietario), la revisión visual con sesión y las pruebas e2e. Las rutas nuevas responden en el servidor del propietario (307 al login sin sesión).
+- `tipos-bd.ts` se actualizó a mano.
+
+### Notas
+
+- Si alguien intenta modificar o borrar directamente, los disparadores reutilizados responden con su mensaje genérico («registros financieros», «asientos y movimientos»). Por la aplicación no se llega ahí, porque no hay permisos de escritura directa.
+- Las revisiones registradas no se deshacen si la salida falla después por otro motivo (p. ej., el kilometraje). La revisión ocurrió igual y el reintento no la duplica.
+
+## Servicios en una sola pantalla con disponibilidad en vivo (2026-11-12)
+
+**Solicitud:** «para realizar una reserva de alquiler se debe entrar a muchas pantallas… que simplemente aparezca una pantalla donde se vea cuál está disponible para seleccionar», y «esta misma lógica debe aplicarse a todos los servicios». Sin migraciones ni cambios de reglas de negocio. No se inicia E7.
+
+### Qué cambió
+
+- **Un solo formulario por servicio** (tras elegir el cliente). Ya no existen «Ver disponibilidad» (alquiler) ni «Proponer» (transporte y traslado particular), que recargaban la página. Tampoco el panel informativo aparte de disponibilidad.
+  - **Alquiler:** entrega, devolución (o duración), vehículo, tarifa, precio, observaciones, descuento, y bonos y gastos.
+  - **Transporte y traslado** (nuevo, particular, cubierto y urgente): igual que antes, pero la tarifa y los recursos se eligen en el mismo formulario.
+- **Vehículo y conductor en tarjetas** (`SelectorRecurso`, `components/campos-servicio.tsx`). Cada tarjeta indica «Libre» u «Ocupado», con el detalle del cruce. Se actualizan solas al cambiar las fechas, la hora o la duración. Los libres aparecen primero y los ocupados no se pueden elegir. En los servicios donde los recursos son opcionales hay «Sin asignar». La base vuelve a comprobar los cruces al guardar.
+- **La tarifa propone el precio sin recargar.** En los alquileres, una tarifa por día se multiplica por los días (bloques de 24 h iniciados, mínimo 1) y se recalcula al cambiar las fechas, salvo que el precio se haya editado a mano.
+- **Fichas:** los formularios «Modificar la reserva» (alquiler) y «Asignar/Cambiar recursos» (transporte y traslado) usan las mismas tarjetas. Sus propias ocupaciones no cuentan como cruce.
+- **Técnica:** `Campo` admite `recurso`, `tarifas` y `duracionDesde`, y `CampoFormulario` los pinta. `consultarRecursos` (`lib/disponibilidad/acciones.ts`) sustituye a `consultarDisponibilidad` y admite alquileres y el origen excluido. `registrarAlquiler`, `registrarTransporte` y `registrarTraslado` leen las fechas y la tarifa (`tarifa_id`) del formulario en lugar de argumentos enlazados. Se eliminaron `components/disponibilidad-recursos.tsx` y `components/fechas-alquiler.tsx`. Hay helpers comunes en `lib/servicios/campos.ts`.
+
+### Pruebas
+
+- `npx tsc --noEmit`: OK. `npx vitest run`: **203/203**. ESLint sin errores en los archivos tocados.
+- `scripts/e2e-alquileres-transportes.mjs` y `scripts/e2e-ambulancias.mjs` se adaptaron al nuevo flujo (tarjetas y `#campo-tarifa_id`). **No se ejecutaron:** dejan registros permanentes en la base de desarrollo recién limpiada. Tampoco se hizo la revisión visual con sesión ni `npm run build` (para no interferir con el `next dev` del propietario).
+
+## Descuentos a clientes (2026-11-12)
+
+**Solicitud:** opción de otorgar descuentos en todos los servicios y registrarlos contablemente. Decisiones del propietario (consultadas antes de implementar, registradas en el §16 de `ESPECIFICACION_MAESTRA.md`): descuento pactado al registrar y descuento posterior sobre el cargo; en lempiras o porcentaje; solo administrador, con permiso apagable por usuario; cuenta 4900 «Descuentos concedidos». No se inicia E7.
+
+### Cómo funciona
+
+- **Pactado.** Al registrar un alquiler, un viaje con conductor o un traslado particular (sección «Descuento (opcional)») o desde su ficha mientras no tenga cargo. Se guarda en el servicio (`descuento_tipo`, `descuento_valor`, `descuento_motivo`) y se aplica automáticamente cuando nace el cargo.
+  - En la **membresía** es un descuento por cuota: se aplica a cada cuota que se emite. Al darla de alta también a las cuotas generadas en ese momento. Desde la ficha, la casilla «Aplicar también a las cuotas ya emitidas sin pagos» decide lo mismo.
+  - El porcentaje se calcula sobre el precio pactado (en el alquiler, sin los cargos adicionales de la devolución) o sobre el precio de la cuota. Un descuento en lempiras se limita al importe del cargo.
+- **Posterior.** En la ficha de cualquier cargo vigente (y en la de su servicio): «Otorgar descuento» sobre lo que el cliente aún debe. El porcentaje se calcula sobre el total del cargo. Lo ya pagado no se descuenta.
+- **Contabilidad.** Debe 4900 Descuentos concedidos / Haber 1200 Cuentas por cobrar, con la actividad y la sucursal del cargo. No mueve dinero.
+  - El cargo conserva el importe bruto; el ingreso neto aparece en el estado de resultados (fila 4900 en negativo) y en el informe de ingresos (cada descuento resta, con su cliente).
+  - El resultado del servicio usa el ingreso neto.
+- **Saldos.** Pendiente = cargo − pagos aplicados − descuentos vigentes. Esto vale en la vista `saldos_cargos` (columna nueva `descontado`), en la validación de cada aplicación de cobro, en el reparto automático de los cobros, en la morosidad de las membresías y en el anticipo aplicado al cerrar un servicio, que ahora se limita al neto.
+- **Correcciones.** Reverso con motivo y confirmación (asiento espejo); lo descontado vuelve a quedar pendiente. Anular un cargo reversa también sus descuentos. Todo queda en la bitácora.
+- **Permisos.** La base exige el rol administrador. En Permisos hay un módulo nuevo, «Descuentos», con la función «Otorgar, cambiar y reversar descuentos» (`otorgarDescuentos`), que el desarrollador puede apagar por usuario. Los tres roles ven los descuentos.
+- **Pantallas.** Ficha del cargo (resumen y sección «Descuentos»), fichas de traslado, transporte, alquiler y membresía, altas de los cuatro servicios, estado de cuenta del cliente, listado de cargos, cuentas por cobrar y plan de pagos imprimible (columna «Descuento»).
+
+### Migraciones (pendientes de aplicar por el propietario en el SQL Editor, en este orden)
+
+| Versión | Contenido |
+|---|---|
+| `20261112150000_descuentos_origen.sql` | Valor `descuento` en `origen_financiero` (separada: un valor de enum nuevo no se usa en la misma transacción). |
+| `20261112150100_descuentos.sql` | Cuenta 4900; columnas de descuento pactado en `membresias`, `alquileres`, `transportes` y `traslados_ambulancia`; tabla `descuentos_cargo` (RLS por sucursal, sin borrado, documento protegido); vistas `saldos_cargos`, `saldos_clientes` y `saldos_periodos` con la columna nueva al final; funciones `pactar_descuento`, `otorgar_descuento` y `reversar_descuento`; parches exactos (fallan si no encuentran el texto) a `validar_aplicacion`, `inicio_morosidad`, `registrar_cobro`, `anular_cargo`, `registrar_cargo_servicio`, `generar_periodo`, `asignar_sucursal` y `reporte_ingresos`; `aplicar_anticipo` redefinida. |
+
+Requieren aplicada `20261108120000_sucursales.sql` (usan `sucursal_id`, `asignar_sucursal` y `sucursales_visibles`). Tras aplicarlas: registrarlas en `supabase_migrations.schema_migrations` y ejecutar `scripts/verificar-descuentos.sql` (BEGIN/ROLLBACK, datos ficticios). **El código nuevo necesita la migración aplicada.** Sin ella, las fichas de servicios no cargan su kilometraje ni su descuento.
+
+### Pruebas
+
+- `npm run typecheck`: OK. `npm test`: **203/203** (9 nuevas en `lib/descuentos/descuentos.test.ts`: validación, cálculo como PostgreSQL, precio neto, permiso y rutas de retorno).
+- `npm run lint`: solo el error **previo** de `components/bonos/recomendacion.test.ts`.
+- **No ejecutadas en esta sesión:** las pruebas contra la base. El MCP de Supabase no conectó (`ENOTFOUND`). Queda preparado `scripts/verificar-descuentos.sql`, con 36 comprobaciones: pactado al completar, permisos, topes, idempotencia, reverso, anulación, anticipo limitado al neto, cuotas de membresía, cuota emitida después, morosidad, informe de ingresos y cuadre de Cuentas por cobrar.
+- **Tampoco ejecutados:** `npm run build` (para no interferir con el `next dev` del propietario), la revisión visual en el navegador y las pruebas e2e.
+- `tipos-bd.ts` se actualizó a mano. Conviene regenerarlo cuando el MCP vuelva.
+
+### Decisiones tomadas sin consulta (compatibles con lo decidido)
+
+- Un solo descuento pactado por cargo, aunque se reverse. Después del reverso se usa el descuento posterior.
+- Quitar o cambiar el descuento pactado no toca los cargos ya emitidos.
+- El traslado urgente no tiene el campo en su pantalla, para no demorarlo. El descuento se pacta después desde la ficha del traslado.
+
+**Solicitud:** implementar todas las propuestas de la auditoría de experiencia de usuario. Registrado en el §16 de `ESPECIFICACION_MAESTRA.md`. Sin migraciones ni cambios de reglas de negocio. No se inicia E7.
+
+### Qué cambió
+
+| Propuesta | Dónde |
+|---|---|
+| Ficha completa del cliente: saldo, acciones con el cliente ya elegido, membresías, últimos servicios y cobros | `components/clientes/ficha-cliente.tsx` |
+| Barra de avance y «siguiente paso» arriba (Finalizar, Entregar y Devolver ya no quedan al fondo) | `components/avance-servicio.tsx` y fichas de traslado, transporte y alquiler |
+| Inicio: vista del dueño (usuario sin sucursal fija con tesorería) y nuevos avisos | `app/(privado)/page.tsx`, `components/inicio/finanzas-dueno.tsx` |
+| Asistente de gasto en 3 pasos (mismos campos y misma acción del servidor) | `components/finanzas/asistente-gasto.tsx` |
+| Cobro que vuelve al origen (`?volver=`, solo rutas de detalle conocidas), importe propuesto (`?monto=`) y aviso con recibo | `lib/finanzas/enlaces.ts`, `registrarCobroYVolver`, `components/aviso-cobro.tsx` |
+| «¿Qué sigue?» tras dar de alta una membresía | `app/(privado)/membresias/[id]/page.tsx` |
+| Disponibilidad de recursos para la hora elegida | `lib/disponibilidad/acciones.ts`, `components/disponibilidad-recursos.tsx` |
+| Recibo de cobro imprimible | `app/(privado)/finanzas/cobros/[id]/recibo/page.tsx` |
+| Traslado urgente en una pantalla (cliente obligatorio, se busca o se registra ahí mismo) | `app/(privado)/ambulancias/urgente`, `lib/ambulancias/urgente.ts` |
+| Accesos rápidos priorizados y «Más acciones»; botón «Cobrar» en el teléfono | `lib/accesos.ts`, `components/panel.tsx`, `components/boton-cobro-movil.tsx` |
+| Menú: «Estados de cuenta», «Cargos a clientes», Proveedores con Clientes, Peticiones en «Ayuda»; fijo por omisión | `lib/navegacion.ts`, `app/layout.tsx` |
+| Agenda (hoy, mañana, 7 días, sin terminar) y columna «Siguiente paso» en listados | `components/agenda-rapida.tsx` |
+| Aviso de la sucursal donde se registra (pide elegirla si se ve «Todas») | `components/sucursales/aviso-sucursal-registro.tsx` |
+| Textos sin siglas contables en Inicio y Reportes | varios |
+
+### Decisiones tomadas sin consulta (compatibles con la especificación)
+
+- Vista del dueño: para quien no tiene sucursal fija y puede ver la tesorería.
+- Traslado urgente: el cliente sigue siendo obligatorio. Registrar sin cliente cambiaría el modelo de cargos y queda **pendiente de decisión del propietario**.
+- El recibo no tiene numeración consecutiva propia (habría requerido una migración): usa los primeros 8 caracteres del identificador del cobro.
+- El comparativo por sucursal consulta cada sucursal con la cabecera `x-erp-sucursal`; la base solo la respeta si el usuario puede verla.
+
+### Pruebas
+
+- `npm run typecheck`: OK. `npm test`: **194/194** (incluye pruebas nuevas de `tramoMesAnterior`, `variacion`, `diasDesde` y del orden de accesos).
+- `npm run lint`: 1 error **previo**, no relacionado (`components/bonos/recomendacion.test.ts`, `react/no-children-prop`, del commit `bc1db55`).
+- `npm run build`: OK. Prueba de humo con `next start` en el 3100: `/login` 200; `/`, `/ambulancias/urgente`, `/clientes/[id]` y `/finanzas/cobros/[id]/recibo` redirigen al login sin sesión.
+- SQL (solo lectura): el alta rápida de cliente no envía `sucursal_id`; lo asigna el disparador `asignar_sucursal` de `clientes`.
+- `scripts/e2e-finanzas.mjs` se adaptó al asistente de gasto (elige «proveedor» y «abono»). Los id de los formularios de fin, entrega y devolución se conservan.
+- **No ejecutadas:** las pruebas de navegador (e2e), porque requieren el archivo de credenciales de prueba (`E2E_CREDENCIALES`), que no estaba disponible en esta sesión. Falta la revisión visual en el navegador.
+
+## Eliminar usuarios (2026-11-08)
+
+**Solicitud:** poder eliminar usuarios desde el panel del desarrollador en Usuarios. Registrado en el §16 de `ESPECIFICACION_MAESTRA.md`. No se inicia E7.
+
+### Cómo funciona
+
+- Solo la cuenta de desarrollador ve, en Usuarios › usuario, la sección «Eliminar usuario». Pide motivo y confirmación en una ventana flotante.
+- `public.eliminar_usuario` borra el perfil y la cuenta de Auth; sus identidades y sesiones caen en cascada dentro de `auth`. El motivo y una copia del perfil quedan en la bitácora.
+- La base rechaza: a quien no es desarrollador, la propia cuenta, una cuenta de desarrollador y al último administrador activo.
+- Todas las referencias a `perfiles` (65 columnas `creado_por`, `actor_id`, etc.) son RESTRICT / NO ACTION. Si el usuario ya registró operaciones o cambios, el borrado se rechaza con el aviso de desactivarlo. Así no se pierde la autoría de ningún movimiento.
+- Un usuario eliminado con la sesión abierta pasa a «sin acceso» en la siguiente pantalla (ya no tiene perfil).
+
+### Migraciones
+
+| Versión | Contenido |
+|---|---|
+| `20261108140000_eliminar_usuarios.sql` | Función `public.eliminar_usuario(uuid, text)`, solo para `authenticated`. Pendiente de aplicar por el propietario en el SQL Editor. |
+
+## Sucursales, parte 1 (2026-11-08)
+
+**Solicitud:** sucursales Talanga y Cantarranas (más Central, decisión del propietario). Cada sucursal tiene sus propios datos. El administrador general ve todas y filtra. Contabilidad e informes: uno solo, filtrable. Registrado en el §16 de `ESPECIFICACION_MAESTRA.md`. No se inicia E7.
+
+### Cómo funciona
+
+- **Datos por sucursal.** 33 tablas operativas llevan `sucursal_id`. Los datos existentes se asignaron a Talanga.
+  - Siguen compartidos: planes, tarifas, proveedores, categorías, cuentas contables, plantillas y peticiones.
+- **Usuarios.** `perfiles.sucursal_id` indica la sucursal: Cantarranas para `cantarranas`, Talanga para `talanga` y `talanga2`. Vacío significa que ve todas: `administracion`, el desarrollador y `administraciontio`.
+  - Solo el desarrollador la cambia, en Permisos › usuario › «Sucursal» (`asignar_sucursal_usuario`, con bitácora).
+- **Lectura.** Cada una de las 33 tablas tiene una política RLS restrictiva y las vistas la heredan.
+  - Quien ve todas elige una sucursal en el selector del menú lateral. La elección se guarda en la cookie `erp-sucursal`, y el cliente de Supabase del servidor la envía en la cabecera `x-erp-sucursal`.
+  - La base solo respeta esa cabecera si el usuario puede ver esa sucursal; para un usuario de oficina no cambia nada.
+- **Escritura.** El disparador `private.asignar_sucursal` pone la sucursal:
+  - desde el registro del que depende (cliente, caja, gasto, servicio, bien u origen del asiento);
+  - en lo que no depende de nada, desde el usuario o la sucursal elegida en la barra.
+  - Con «Todas», un cliente, caja, gasto general, etc. nuevo pide elegir sucursal.
+  - El mismo disparador rechaza escribir en otra sucursal y mezclar sucursales: caja, vehículo, conductor, beneficiario, cargo o servicio de otra sucursal.
+- **Funciones SECURITY DEFINER.** 22 se ajustaron:
+  - informes, estados financieros y comprobaciones (vistas privadas `*_visibles`);
+  - actualización de mensualidades y depreciaciones;
+  - selectores de vehículos y conductores;
+  - historiales y cobertura por id;
+  - la sucursal de origen en el saldo inicial, los gastos de un servicio o del personal y los beneficiarios nuevos de una membresía.
+- **Pantalla.**
+  - Selector «Sucursal» en el menú lateral; los usuarios de oficina ven el nombre de la suya.
+  - Reportes indica qué sucursal se muestra.
+  - Usuarios y Permisos muestran la sucursal de cada cuenta.
+  - Los formularios de catálogos muestran los avisos de sucursal de la base.
+
+### Migraciones
+
+| Versión | Contenido |
+|---|---|
+| `20261108120000_sucursales.sql` | Todo lo anterior. La aplicó el propietario en el SQL Editor (la herramienta `apply_migration` se rechazaba sin mostrar la confirmación en VS Code). Se registró a mano en `supabase_migrations.schema_migrations`. Primer intento con error `uuid = uuid[]` por `= any ((select …))`; corregido con `::uuid[]` antes de aplicarse. |
+| `20261108130000_sucursales_reporte_caja.sql` | `reporte_caja` agrupaba por `cd.id` sobre una vista sin clave primaria. Vuelve a la tabla con el filtro en un WHERE y elimina la vista sin uso. La aplicó el propietario en el SQL Editor y se registró a mano. Verificado: Cantarranas ve 0 cajas y Talanga 3. |
+
+### Pruebas
+
+- `npm test` **191/191**; nuevo `lib/sucursales/cookie.test.ts`. `tsc` OK. `eslint`: solo el error previo y ajeno de `components/bonos/recomendacion.test.ts`.
+- **Base de desarrollo**, con los tres tipos de usuario y transacción revertida, 19 comprobaciones OK:
+  - Cantarranas ve 0 clientes de Talanga y 1 sucursal. Lo que registra queda en Cantarranas: cliente, caja, cobro, asiento, líneas y movimiento.
+  - Cantarranas no puede cobrar ni modificar en Talanga. Su resumen muestra L 100 y sus comprobaciones cuadran.
+  - Talanga no ve lo de Cantarranas ni usa su caja.
+  - El general ve 13 clientes y L 16,636 consolidados. Filtrado a Cantarranas ve 1 cliente y L 100.
+  - Con «Todas», el general no puede crear un cliente sin elegir sucursal. Con Talanga elegida, lo registra en Talanga.
+  - El general no puede mezclar sucursales, pero sí cobra a un cliente existente con «Todas». El consolidado cuadra.
+  - Esta prueba encontró el error de `reporte_caja`, que corrige la segunda migración.
+- **Asignación desde Permisos**, transacción revertida, 4 comprobaciones OK: el desarrollador pasa a Talanga 2 a Cantarranas; entonces ve 1 sucursal y 0 clientes de Talanga, aun forzando la cabecera; un administrador que no es desarrollador no puede cambiar sucursales.
+- **Navegador** (Edge sin interfaz contra el `next dev` del usuario en :3000), 13 comprobaciones OK:
+  - El desarrollador ve el selector (Todas, Talanga, Cantarranas, Central) y la sucursal de cada usuario en Permisos; la ficha de Talanga 2 muestra la sección «Sucursal» con Talanga.
+  - Reportes › Caja con «Todas» indica el consolidado y carga sin error.
+  - Al filtrar a Cantarranas, los clientes de Talanga desaparecen y Reportes indica Cantarranas; con Talanga reaparecen todos.
+  - `cantarranas` no tiene selector, ve «Sucursal: Cantarranas», 0 clientes de Talanga y sus reportes; `talanga` ve «Sucursal: Talanga» y sus clientes.
+  - Los paneles de inicio de ambas cuentas cargan con sus datos.
+  - El recorrido solo cambió la cookie de sucursal; al final se dejó en «Todas».
+
+### Pendiente para la parte 2
+
+- Transferencias entre cajas de distintas sucursales: hoy se rechazan con aviso; requieren una cuenta puente.
+- Mostrar la sucursal en cada fila de los listados con «Todas»: las vistas de saldos aún no la exponen.
+- Mover un vehículo, conductor o cliente de una sucursal a otra: hoy la sucursal es inmutable.
+
 ## Usuarios por oficina y permisos por usuario (2026-11-07)
 
 **Solicitud:** crear usuarios para la administración y las oficinas, una cuenta de desarrollador y un módulo donde el desarrollador encienda o apague opciones, módulos o funciones para cada usuario. «Por ahora todos tendrán acceso a todo». Registrado en el §16 de `ESPECIFICACION_MAESTRA.md`. No se inicia E7.
@@ -18,8 +241,9 @@
 | Administración Talanga | `talanga` | Administrador |
 | Administración Talanga 2 | `talanga2` | Administrador |
 
-- Creadas con `private.crear_usuario_interno` por MCP. Las contraseñas no están en el repositorio.
-- **Pendiente:** la cuenta de desarrollador (`juancarlosescoto@gmail.com`). Falta su contraseña. Se crea con `select private.crear_usuario_interno('juancarlosescoto@gmail.com', '<contraseña>', '<nombre>', 'administrador', true);`.
+| Juan Carlos Escoto (desarrollador) | `juancarlosescoto@gmail.com` | Administrador + desarrollador |
+
+- Creadas con `private.crear_usuario_interno` por MCP. Las contraseñas no están en el repositorio. La cuenta de desarrollador se creó el 2026-11-08 con `p_desarrollador = true`; el nombre «Juan Carlos Escoto» se eligió por omisión.
 
 ### Funcionalidad
 
@@ -68,7 +292,11 @@
   - El menú no muestra Permisos ni el correo interno.
   - `/configuracion/permisos` redirige a `/sin-permiso`, lo que prueba que la cabecera del proxy llega al servidor.
   - Usuarios lista las cuentas nuevas por su usuario, y un módulo encendido abre.
-- **No probado en navegador:** el editor de permisos con una cuenta de desarrollador real y el bloqueo de un módulo apagado de punta a punta. El control de permisos de la sesión rechazó marcar temporalmente una cuenta real como desarrollador. Queda para cuando exista la cuenta de desarrollador.
+- **Recorrido completo con la cuenta de desarrollador** (2026-11-08, `next dev -p 3100` temporal, porque el servidor de :3000 estaba apagado), 15 comprobaciones OK:
+  - El desarrollador entra, ve Permisos y la lista con sus resúmenes.
+  - A «Administración Talanga 2» le apaga el módulo Clientes (sus funciones quedan bloqueadas) y «Registrar cobros». Ve «2 cambios sin guardar», guarda, y aparecen el aviso y el historial.
+  - Talanga 2 ya no ve Clientes en el menú ni en los accesos rápidos. `/clientes` lo lleva a «Módulo no habilitado» y no puede registrar cobros, pero sí ver la lista de cobros.
+  - Al final se usó «Encender todo» y todos quedan con «Acceso a todo». Quedan dos eventos de prueba en la bitácora de Talanga 2.
 - Asesores de seguridad: sin avisos nuevos. `guardar_permisos_usuario` se suma al aviso general existente de funciones SECURITY DEFINER, que verifican permisos por dentro como las demás.
 
 ### Límite conocido
